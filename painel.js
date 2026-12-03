@@ -24,7 +24,7 @@ const corP = id => (P.pessoas.find(p => p.id === id) || {}).cor || '#8A96A6';
 const dataBR = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 
 const ABAS = [
-  ['cenario', 'Cenário'], ['radar', 'Quem pode chegar'], ['cruzar', 'Cruzar perfis'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
+  ['cenario', 'Cenário'], ['analise', 'Análise completa'], ['indicados', 'Indicados 2028'], ['radar', 'Quem pode chegar'], ['camara', 'Câmara'], ['cruzar', 'Cruzar perfis'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
   ['midia', 'Mídia'], ['temas', 'Temas'], ['vice', 'Vice'], ['pesquisas', 'Pesquisas'], ['redes', 'Redes'], ['ajustes', 'Ajustes'],
 ];
 
@@ -54,7 +54,7 @@ async function carregar(slug) {
 
 function desenhar() {
   document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.a === ABA));
-  $('#conteudo').innerHTML = ({cenario, radar, cruzar, fichas, votos, midia, temas, vice, pesquisas, redes, ajustes})[ABA]();
+  $('#conteudo').innerHTML = ({cenario, analise, indicados, camara, radar, cruzar, fichas, votos, midia, temas, vice, pesquisas, redes, ajustes})[ABA]();
   (POS[ABA] || (() => {}))();
   window.scrollTo({top: 0});
 }
@@ -365,9 +365,92 @@ function ajustes() {
   return h;
 }
 
+/* ---------------- Análise completa ---------------- */
+let GRUPO = 'com';
+const lnk = (t, u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
+function cartaoAnalise(x) {
+  const cam = x.camara, r = x.redes;
+  const d = (x.destaques || [])[0];
+  return `<div class="ficha" style="--c:${x.principal ? '#0E9F6E' : x.bloco === 'adversario' ? '#64748B' : '#E4572E'}">
+    <div class="top">${foto(x.foto, x.nome, '', 'g')}<div><h3>${esc(x.nome)}</h3>
+      <div class="papel">${esc(x.papel)}${x.partido ? ' · ' + esc(x.partido) : ''}</div>
+      <div style="margin-top:4px">${x.tem_mandato ? `<span class="tag">${x.mandatos} mandato${x.mandatos > 1 ? 's' : ''}</span>` : '<span class="tag a">nunca teve mandato</span>'}
+      ${x.primeiro_mandato === 'sim' ? '<span class="tag q">1º mandato</span>' : ''}
+      ${x.prefeito_2028 && !x.prefeito_2028.pode ? '<span class="tag ruim">não pode ser prefeito em 2028</span>' : ''}
+      ${x.apelo_popular ? '<span class="tag ok">apelo popular</span>' : ''}</div></div></div>
+    ${d ? `<div class="destaque"><b>Ação de maior destaque</b>${lnk(d.texto, d.link)}<small>${esc(d.fonte)}</small></div>` : ''}
+    ${cam ? `<div class="indice"><div><b>${cam.indice}</b><span>índice de atuação na Câmara</span></div>
+      <div class="nota">${cam.indicacoes} indicações · ${cam.projetos} projetos · ${cam.mocoes} moções<br>${(cam.assuntos || []).filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ')}</div></div>` : ''}
+    ${r && !r.fechado ? `<div class="nota" style="margin:8px 0">Instagram: ${fmt(r.seguidores)} seguidores · ${fmt(Math.round(r.views || 0))} views por vídeo · ${r.engajamento ?? '—'}% de engajamento · ${r.posts_30d ?? 0} posts no mês</div>` : ''}
+    <div class="g2" style="gap:12px;margin-top:10px">
+      <div><b class="mini-tit ok">Pontos fortes</b><ul>${(x.fortes || []).map(f => `<li>${esc(f)}</li>`).join('') || '<li class="nota">Sem dado suficiente</li>'}</ul></div>
+      <div><b class="mini-tit ruim">Pontos fracos</b><ul>${(x.fracos || []).map(f => `<li>${esc(f)}</li>`).join('') || '<li class="nota">Nenhum ponto fraco nos dados</li>'}</ul></div>
+    </div>
+    ${(x.destaques || []).length > 1 ? `<details style="margin-top:10px"><summary class="nota">Outros destaques</summary><ul>${x.destaques.slice(1).map(d => `<li>${lnk(d.texto, d.link)} <span class="nota">· ${esc(d.fonte)}</span></li>`).join('')}</ul></details>` : ''}
+    ${cam && cam.atos && cam.atos.length ? `<details><summary class="nota">Últimos atos na Câmara</summary><ul>${cam.atos.map(a => `<li>${lnk(a.tipo + ' ' + a.numero, a.link)} <span class="nota">${esc(a.data)}</span><br>${esc(a.resumo)}</li>`).join('')}</ul></details>` : ''}
+  </div>`;
+}
+function analise() {
+  const A = P.analise;
+  if (!A) return titulo('Análise completa') + '<div class="vazio">Disponível no painel completo.</div>';
+  if (!A.com_mandato) GRUPO = 'pad';
+  const lista = GRUPO === 'com' ? A.com_mandato : GRUPO === 'sem' ? A.sem_mandato : null;
+  const botoes = !A.com_mandato ? '' : [['com', `Já tiveram ou têm mandato (${A.com_mandato.length})`], ['sem', `Nunca tiveram mandato (${A.sem_mandato.length})`], ['pad', 'Padrões da cidade']]
+    .map(([k, t]) => `<button class="btn btn-peq ${GRUPO === k ? 'btn-quente' : 'btn-linha'}" data-grupo="${k}">${t}</button>`).join(' ');
+  let h = titulo('Análise completa', A.com_mandato ? 'Cada pessoa com a ação de maior destaque, a aferição do trabalho, os pontos fortes e os fracos. Tudo de fonte pública: TSE, Câmara Municipal, imprensa e perfis públicos.' : 'Padrões da cidade a partir de dados públicos. A análise de cada pessoa (destaques, pontos fortes e fracos) e os indicados ficam no painel dos assinantes.', `<div>${botoes}</div>`);
+  if (lista) {
+    const ord = [...lista].sort((a, b) => (b.principal - a.principal) || ((b.camara?.indice ?? -1) - (a.camara?.indice ?? -1)) || (b.votos_2024 - a.votos_2024));
+    h += `<div class="fichas">${ord.map(cartaoAnalise).join('')}</div>`;
+  } else {
+    h += A.padroes.map(p => `<div class="caixa"><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p>
+      ${p.barras ? `<div class="barras">${p.barras.map(([k, v]) => { const m = Math.max(...p.barras.map(b => b[1])) || 1; return `<div><span>${esc(k)}</span><i style="width:${Math.max(2, 100 * v / m)}%"></i><b>${v}${p.unidade || ''}</b></div>`; }).join('')}</div>` : ''}
+      ${p.leitura ? `<p class="leitura"><b>Leitura:</b> ${esc(p.leitura)}</p>` : ''}<div class="nota">Fonte: ${esc(p.fonte)}</div></div>`).join('');
+  }
+  return h;
+}
+
+/* ---------------- Indicados 2028 ---------------- */
+function indicados() {
+  const A = P.analise;
+  if (!A || !A.indicados) return titulo('Indicados 2028') + '<div class="vazio">Disponível no painel completo.</div>';
+  const I = A.indicados;
+  let h = titulo('Indicados para 2028', 'Prefeito, vice e vereador: quem os dados apontam. Cenários sugestivos para conversa interna.');
+  h += `<div class="aviso"><b>Uso interno.</b> ${esc(I.regra)}</div>`;
+  h += `<div class="caixa"><h3>Nomes para prefeito</h3>${I.prefeito.map((x, i) => `<div class="cand">${foto(x.foto, x.nome)}<div><div class="nome">${i + 1}. ${esc(x.nome)} ${x.partido ? '<span class="nota">· ' + esc(x.partido) + '</span>' : ''} ${x.principal ? '<span class="tag ok">você</span>' : ''}</div>
+     <div class="faixa">${(x.por_que || []).map(esc).join(' · ')}</div>${x.cuidado && x.cuidado.length ? `<div class="faixa" style="color:var(--verm)">Cuidado: ${x.cuidado.map(esc).join(' · ')}</div>` : ''}</div><div class="num">${x.nota}<small>nota</small></div></div>`).join('')}</div>`;
+  h += `<h3 style="margin:26px 0 12px">Cenários de chapa: prefeito + vice sugerido</h3><div class="fichas">` + I.chapas.map(c => `<div class="ficha" style="--c:${c.prefeito.principal ? '#0E9F6E' : '#2563EB'}">
+     <div class="top">${foto(c.prefeito.foto, c.prefeito.nome, '', 'g')}<div><span class="nota">Prefeito</span><h3>${esc(c.prefeito.nome)}</h3><div class="papel">nota ${c.prefeito.nota}${c.prefeito.partido ? ' · ' + esc(c.prefeito.partido) : ''}</div></div></div>
+     ${c.vices.map((v, i) => `<div class="vice-op"><div class="top" style="margin:0">${foto(v.foto, v.nome, '', 'p')}<div><b>${i === 0 ? 'Vice nº 1' : 'Opção ' + (i + 1)}: ${esc(v.nome)}</b> <span class="nota">${esc(v.partido || '')} · força da chapa ${v.forca}</span></div></div>
+       <ul>${v.motivos.map(m => `<li class="${m.startsWith('atenção') ? 'alerta' : ''}">${esc(m)}</li>`).join('')}</ul></div>`).join('') || '<div class="nota">Sem nome compatível nos dados.</div>'}
+   </div>`).join('') + '</div>';
+  const linhaV = x => `<tr><td>${foto(x.foto, x.nome, '', 'p')}</td><td><b>${esc(x.nome)}</b> <span class="nota">${esc(x.partido || '')}</span>${x.obs ? `<br><span class="nota">${esc(x.obs)}</span>` : ''}</td><td>${fmt(x.votos_2024)}</td>
+     <td>${x.indice_camara ?? '—'}</td><td>${x.seguidores ? fmt(x.seguidores) : '—'}</td><td>${x.faltaram != null ? fmt(x.faltaram) : ''}</td>
+     <td><span class="tag ${/forte|pronto/.test(x.situacao) ? 'ok' : /risco/.test(x.situacao) ? 'ruim' : 'a'}">${esc(x.situacao)}</span></td></tr>`;
+  h += `<div class="caixa" style="margin-top:20px"><h3>Vereadores: reeleição</h3><p class="nota">Nota = votos de 2024 + atuação na Câmara + redes + imprensa.</p>
+    <table><tr><th></th><th>Vereador</th><th>Votos 2024</th><th>Atuação</th><th>Seguidores</th><th></th><th>Situação</th></tr>${I.vereadores_reeleicao.map(linhaV).join('')}</table></div>`;
+  h += `<div class="caixa"><h3>Possíveis pré-candidatos novos a vereador</h3><p class="nota">Suplentes de 2024 com base de votos e nomes acompanhados que nunca foram à urna. "Faltaram" = votos que faltaram para alcançar o último eleito.</p>
+    <table><tr><th></th><th>Nome</th><th>Votos 2024</th><th></th><th>Seguidores</th><th>Faltaram</th><th>Situação</th></tr>${I.vereadores_novos.map(linhaV).join('')}</table></div>`;
+  return h;
+}
+
+/* ---------------- Câmara ---------------- */
+function camara() {
+  const C = P.analise && P.analise.camara;
+  if (!C) return titulo('Câmara Municipal') + '<div class="vazio">Sem leitura da Câmara para esta cidade ainda.</div>';
+  let h = titulo('Câmara Municipal: o trabalho de cada um', `Lido do site oficial da Câmara (${esc(C.lido_em)}): ${C.documentos} documentos, ${C.atos} indicações, moções e resoluções e as pautas das sessões. Só entra o que a Câmara publicou.`);
+  h += `<div class="caixa"><table><tr><th></th><th>Vereador</th><th>Indicações</th><th>Projetos</th><th>Moções</th><th>Assuntos principais</th></tr>
+    ${C.vereadores.map(v => `<tr><td>${foto(v.foto, v.nome, '', 'p')}</td><td><b>${esc(v.nome)}</b> <span class="nota">${esc(v.partido)}</span></td><td>${v.indicacoes}</td><td>${v.projetos}</td><td>${v.mocoes}</td>
+      <td class="nota">${v.assuntos.filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ')}</td></tr>`).join('')}</table>
+    <p class="nota" style="margin-top:8px">${C.sem_autor} documentos escaneados ficaram sem autor reconhecido. Fonte: <a href="${esc(C.fonte)}" target="_blank" rel="noopener">${esc(C.fonte)}</a></p></div>`;
+  h += `<div class="g2"><div class="caixa"><h3>Projetos dos vereadores</h3><ul>${C.legislativo.map(p => `<li><b>${esc(p.numero)}</b> ${esc(p.ementa)} <span class="nota">· ${p.autores.length ? p.autores.map(a => esc(a)).join(', ') : 'Mesa/Câmara'}</span></li>`).join('')}</ul></div>
+    <div class="caixa"><h3>Projetos da prefeitura (últimos)</h3><ul>${C.executivo.slice().reverse().slice(0, 40).map(p => `<li><b>${esc(p.numero)}</b> ${esc(p.ementa)}${p.valor ? ' <span class="nota">· ' + esc(p.valor) + '</span>' : ''}</li>`).join('')}</ul></div></div>`;
+  return h;
+}
+
 /* ---------------- ações depois de desenhar ---------------- */
 const formObj = f => Object.fromEntries(new FormData(f).entries());
 const POS = {
+  analise() { document.querySelectorAll('[data-grupo]').forEach(b => b.onclick = () => { GRUPO = b.dataset.grupo; desenhar(); }); },
   cenario() { const b = $('#coletar'); if (b) b.onclick = async () => { b.textContent = 'Lendo…'; b.disabled = true; try { const r = await api('/api/coletar', {cidade: CIDADE}); alert(r.novas + ' notícias novas.'); } catch (e) { alert(e.message); } carregar(CIDADE); }; },
   radar() { document.querySelectorAll('[data-seguir]').forEach(b => b.onclick = () => { ABA = 'ajustes'; desenhar(); const f = $('#fpess'); f.nome.value = b.dataset.seguir; f.nome_tse.value = b.dataset.seguir.toUpperCase(); f.palavras.value = b.dataset.seguir.toLowerCase(); f.scrollIntoView(); }); },
   votos() { document.querySelectorAll('[data-cargo]').forEach(b => b.onclick = () => { CARGO = +b.dataset.cargo; desenhar(); }); },
