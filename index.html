@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulso Eleitoral · inteligência eleitoral para eleições municipais</title>
+<meta name="description" content="O termômetro da sua cidade antes das urnas. Mídia, redes, pesquisas registradas e votos oficiais do TSE cruzados num painel só, dentro da lei eleitoral.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230C1A2A'/%3E%3Cpath d='M4 18h6l3-8 5 14 3-6h7' stroke='%23E4572E' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topo"><div class="container">
+  <a class="marca" href="#"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0C1A2A"/><path d="M4 18h6l3-8 5 14 3-6h7" stroke="#E4572E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulso Eleitoral</a>
+  <nav>
+    <a href="#fontes">O que medimos</a><a href="#recursos">Recursos</a><a href="#lei">Dentro da lei</a><a href="#planos">Planos</a>
+    <a href="entrar.html">Entrar</a>
+    <a class="btn btn-quente btn-peq" href="painel.html?demo=1">Ver demonstração</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="abre"><div class="container grade">
+  <div>
+    <span class="etq">Eleições municipais 2028</span>
+    <h1>O termômetro da sua cidade <em>antes das urnas.</em></h1>
+    <p class="sub">Mídia, redes sociais, pesquisas registradas e os votos oficiais do TSE cruzados num painel só. Você vê quem está subindo, quem pode chegar e onde está o espaço para crescer.</p>
+    <div class="acoes">
+      <a class="btn btn-quente" href="painel.html?demo=1">Ver a demonstração</a>
+      <a class="btn btn-linha" href="#planos" id="contato-topo">Quero para minha cidade</a>
+    </div>
+    <div class="selo"><span>✓ Só dados públicos</span><span>✓ Dentro da Lei 9.504/97 e da LGPD</span><span>✓ Uma cidade ou a região inteira</span></div>
+  </div>
+  <div class="tela" aria-label="Exemplo do painel">
+    <div class="cab"><b>Cidade Exemplo · MG</b><span>cenário interno · confiança média</span></div>
+    <div class="barra-cand"><span>Candidata A</span><div class="trilho"><div class="enche" style="width:41%;background:#2B6CB0"></div></div><span>41%</span></div>
+    <div class="barra-cand"><span>Candidato B</span><div class="trilho"><div class="enche" style="width:34%;background:#E4572E;animation-delay:.15s"></div></div><span>34%</span></div>
+    <div class="barra-cand"><span>Candidato C</span><div class="trilho"><div class="enche" style="width:25%;background:#11865A;animation-delay:.3s"></div></div><span>25%</span></div>
+    <div class="termo">
+      <div><b>+38%</b><span>menções na mídia em 30 dias</span></div>
+      <div><b>12</b><span>nomes no radar de pré-candidatos</span></div>
+      <div><b>3</b><span>temas sem dono na cidade</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="bloco" id="fontes"><div class="container">
+  <span class="etq">O que medimos</span>
+  <h2>Quatro termômetros, uma leitura só.</h2>
+  <p class="lead">Nenhuma fonte sozinha diz quem ganha. O Pulso junta as quatro, dá peso a cada uma e mostra a faixa de incerteza, sem esconder quando o dado é pouco.</p>
+  <div class="fontes">
+    <div class="fonte"><div class="n">01</div><h3>Votos oficiais</h3><p>Resultados do TSE seção a seção: prefeito e vereadores de 2024, presidente, governador, senado e deputados de 2026 na sua cidade, com a foto oficial de cada candidato.</p></div>
+    <div class="fonte"><div class="n">02</div><h3>Mídia</h3><p>Notícias dos portais locais e regionais lidas a cada 6 horas. Cada matéria ganha um tom (a favor ou contra) e os temas que ela toca.</p></div>
+    <div class="fonte"><div class="n">03</div><h3>Redes sociais</h3><p>Seguidores, alcance mediano, curtidas e comentários de cada perfil. O que pesa é o engajamento real, não o número de seguidores.</p></div>
+    <div class="fonte"><div class="n">04</div><h3>Pesquisas registradas</h3><p>Só entram pesquisas com número de registro no TSE. Pesam pela amostra e pela data: pesquisa velha vale menos.</p></div>
+  </div>
+</div></section>
+
+<section class="bloco" id="recursos"><div class="container">
+  <span class="etq">Recursos</span>
+  <h2>Tudo o que uma pré-campanha precisa ver.</h2>
+  <div class="recursos">
+    <div class="recurso"><div class="ic">%</div><h3>Cenário com faixa de erro</h3><p>Estimativa interna por candidato, chance de vitória em 4 mil simulações e a faixa provável. O nível de confiança sobe conforme entram pesquisas registradas.</p></div>
+    <div class="recurso"><div class="ic">◎</div><h3>Radar de pré-candidatos</h3><p>Quem pode chegar: vereadores com voto, nomes que começam a aparecer na mídia política e quem cresce nas redes.</p></div>
+    <div class="recurso"><div class="ic">▤</div><h3>Ficha de cada político</h3><p>Foto oficial, partido, todas as votações na cidade, menções, tom na mídia, temas e números das redes, lado a lado.</p></div>
+    <div class="recurso"><div class="ic">⇄</div><h3>Cruzamento de temas</h3><p>Do que a cidade fala (saúde, estrada, emprego, água) e quem é dono de cada tema. Os temas sem dono viram oportunidade.</p></div>
+    <div class="recurso"><div class="ic">+</div><h3>Quem pode ser um bom vice</h3><p>Cruza voto próprio, temas que completam os seus, partido fora do bloco adversário e tom na mídia.</p></div>
+    <div class="recurso"><div class="ic">§</div><h3>Checklist de elegibilidade</h3><p>Filiação, domicílio, Ficha Limpa, parentesco, limite de reeleição e prazo de desincompatibilização para cada nome.</p></div>
+  </div>
+</div></section>
+
+<section class="bloco"><div class="container">
+  <span class="etq">Como funciona</span>
+  <h2>Pronto em um dia.</h2>
+  <div class="passos">
+    <div class="passo"><h3>Escolha as cidades</h3><p>Colocamos a sua cidade (e as vizinhas, se quiser) com os votos oficiais do TSE já carregados.</p></div>
+    <div class="passo"><h3>Diga quem acompanhar</h3><p>Pré-candidatos, vereadores, padrinhos políticos. O radar sugere os nomes que você ainda não está vendo.</p></div>
+    <div class="passo"><h3>Acompanhe toda semana</h3><p>A coleta roda sozinha. Você entra pelo celular ou computador com seu usuário e senha.</p></div>
+  </div>
+</div></section>
+
+<section class="bloco" id="lei"><div class="container">
+  <div class="lei">
+    <div><span class="etq" style="color:var(--quente2)">Dentro da lei</span><h2 style="margin-top:.5rem">Inteligência, não propaganda.</h2>
+      <p style="margin-top:1rem;color:#B8C2CE">O Pulso é ferramenta de estudo interno da pré-campanha. Foi feito para não colocar você em risco.</p></div>
+    <ul>
+      <li><b>O cenário não é pesquisa eleitoral.</b> É uma estimativa interna e não pode ser divulgada como pesquisa (Lei 9.504/97, art. 33).</li>
+      <li><b>Pesquisa só com registro.</b> O painel recusa pesquisa sem número de registro no TSE.</li>
+      <li><b>Sem enquete.</b> O Pulso não faz nem publica enquete, proibida no período eleitoral.</li>
+      <li><b>Só dados públicos.</b> Notícias publicadas, perfis públicos de figuras públicas e dados abertos do TSE. Nada de dado pessoal de eleitor (LGPD).</li>
+      <li><b>Elegibilidade orientativa.</b> O checklist segue a Constituição, a LC 64/90 e a Ficha Limpa, mas a palavra final é do seu advogado eleitoral.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="bloco" id="planos"><div class="container">
+  <span class="etq">Planos</span>
+  <h2>Acesso por cidade, sem fidelidade.</h2>
+  <div class="planos">
+    <div class="plano"><h3>Cidade</h3><div class="quem">Pré-candidato a prefeito ou vereador</div>
+      <ul><li>1 cidade</li><li>Até 8 nomes acompanhados</li><li>Coleta de mídia a cada 6 horas</li><li>Fichas, radar e cruzamento de temas</li><li>1 usuário</li></ul>
+      <a class="btn btn-linha contato" href="#">Pedir proposta</a></div>
+    <div class="plano dest"><h3>Região</h3><div class="quem">Deputado, liderança regional, partido</div>
+      <ul><li>Até 10 cidades</li><li>Nomes ilimitados</li><li>Sugestão de vice e checklist de elegibilidade</li><li>Votos de 2024 e 2026 por cidade</li><li>5 usuários</li></ul>
+      <a class="btn btn-quente contato" href="#">Pedir proposta</a></div>
+    <div class="plano"><h3>Agência</h3><div class="quem">Marqueteiros e consultorias</div>
+      <ul><li>Cidades sob medida</li><li>Um acesso para cada cliente</li><li>Relatório para reunião</li><li>Ajuda para montar a leitura</li><li>Usuários ilimitados</li></ul>
+      <a class="btn btn-linha contato" href="#">Pedir proposta</a></div>
+  </div>
+</div></section>
+</main>
+
+<footer class="rodape"><div class="container">
+  <span>© <span id="ano"></span> Pulso Eleitoral · inteligência eleitoral com dados públicos</span>
+  <span>Votos: TSE (resultados.tse.jus.br) · Notícias: portais públicos · Não é pesquisa eleitoral.</span>
+</div></footer>
+<script src="contato.js?v=1"></script>
+<script>
+document.getElementById('ano').textContent = new Date().getFullYear();
+document.querySelectorAll('.contato').forEach(a => {
+  const zap = (window.PULSO_CONTATO || {}).whatsapp;
+  if (zap) { a.href = 'https://wa.me/' + zap + '?text=' + encodeURIComponent('Quero conhecer o Pulso Eleitoral para a minha cidade.'); a.target = '_blank'; }
+  else { a.href = 'painel.html?demo=1'; a.textContent = 'Ver a demonstração'; }
+});
+</script>
+</body>
+</html>

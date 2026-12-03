@@ -1,0 +1,356 @@
+// Pulso Eleitoral - painel do cliente.
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (n ?? 0).toLocaleString('pt-BR');
+const DEMO = new URLSearchParams(location.search).has('demo') || location.hostname.endsWith('github.io');
+let EU = null, P = null, ABA = 'cenario', CIDADE = '';
+
+async function api(url, corpo) {
+  const r = await fetch(url, corpo ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && !corpo) { location.href = 'entrar.html'; throw 0; }
+  if (!r.ok) throw new Error(j.erro || 'Falhou');
+  return j;
+}
+
+function foto(src, nome, cor, cls = '') {
+  const ini = esc((nome || '?').split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase());
+  if (src) return `<img class="foto ${cls}" src="${esc(src)}" alt="${esc(nome)}" loading="lazy" onerror="this.outerHTML='<span class=&quot;foto ${cls}&quot; style=&quot;background:${cor || '#8A96A6'}&quot;>${ini}</span>'">`;
+  return `<span class="foto ${cls}" style="background:${cor || '#8A96A6'}">${ini}</span>`;
+}
+const tomTag = t => t > 0.15 ? `<span class="tag ok">positivo</span>` : t < -0.15 ? `<span class="tag ruim">negativo</span>` : `<span class="tag">neutro</span>`;
+const nomeP = id => (P.pessoas.find(p => p.id === id) || {}).nome || (id === '_cidade' ? 'Cidade' : id);
+const corP = id => (P.pessoas.find(p => p.id === id) || {}).cor || '#8A96A6';
+const dataBR = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+
+const ABAS = [
+  ['cenario', 'Cenário'], ['radar', 'Quem pode chegar'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
+  ['midia', 'Mídia'], ['temas', 'Temas'], ['vice', 'Vice'], ['pesquisas', 'Pesquisas'], ['redes', 'Redes'], ['ajustes', 'Ajustes'],
+];
+
+async function iniciar() {
+  if (DEMO) {
+    $('#demo').hidden = false; $('#sair').hidden = true;
+    EU = {nome: 'Demonstração', cidades: [{slug: 'demo', nome: 'Cidade Exemplo', uf: 'MG'}], admin: false};
+  } else {
+    try { EU = await api('/api/eu'); } catch { return; }
+    $('#sair').onclick = async () => { await api('/api/sair', {}); location.href = 'entrar.html'; };
+  }
+  $('#quem').textContent = EU.nome;
+  $('#cidade').innerHTML = EU.cidades.map(c => `<option value="${c.slug}">${esc(c.nome)} · ${c.uf}</option>`).join('');
+  $('#cidade').onchange = () => carregar($('#cidade').value);
+  $('#abas').innerHTML = ABAS.map(([k, t]) => `<button data-a="${k}">${t}</button>`).join('');
+  $('#abas').onclick = e => { const a = e.target.dataset.a; if (a) { ABA = a; desenhar(); } };
+  if (!EU.cidades.length) { $('#conteudo').innerHTML = '<div class="vazio">Nenhuma cidade liberada para o seu acesso.</div>'; return; }
+  carregar(EU.cidades[0].slug);
+}
+
+async function carregar(slug) {
+  CIDADE = slug;
+  $('#conteudo').innerHTML = '<div class="carregando">Juntando mídia, redes, pesquisas e votos…</div>';
+  P = DEMO ? await (await fetch('demo.json')).json() : await api('/api/painel?cidade=' + slug);
+  desenhar();
+}
+
+function desenhar() {
+  document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.a === ABA));
+  $('#conteudo').innerHTML = ({cenario, radar, fichas, votos, midia, temas, vice, pesquisas, redes, ajustes})[ABA]();
+  (POS[ABA] || (() => {}))();
+  window.scrollTo({top: 0});
+}
+
+function titulo(t, sub, extra = '') {
+  return `<div class="titulo-aba"><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${extra}</div>`;
+}
+
+/* ---------------- Cenário ---------------- */
+function cenario() {
+  const pv = P.previsao, fichasById = Object.fromEntries(P.fichas.map(f => [f.id, f]));
+  const dias = Math.max(0, Math.round((new Date(P.cidade.eleicao) - new Date()) / 864e5));
+  const men30 = P.noticias.filter(n => n.pessoa === '_cidade' && (Date.now() - new Date(n.data)) < 30 * 864e5).length;
+  const col = P.ultima_coleta ? `Última leitura da mídia: ${new Date(P.ultima_coleta.quando).toLocaleString('pt-BR')}` : '';
+  let h = titulo(`${esc(P.cidade.nome)} · ${P.cidade.uf}`, col,
+    DEMO ? '' : `<button class="btn btn-linha btn-peq" id="coletar">Ler a mídia agora</button>`);
+  h += `<div class="kpis">
+    <div class="kpi"><b>${fmt(dias)}</b><span>dias até a eleição</span></div>
+    <div class="kpi"><b>${fmt((P.tse.eleicoes.find(e => e.eleitores) || {}).eleitores)}</b><span>eleitores (TSE, última eleição)</span></div>
+    <div class="kpi"><b>${men30}</b><span>notícias da cidade em 30 dias</span></div>
+    <div class="kpi"><b>${P.radar.length}</b><span>nomes no radar</span></div></div>`;
+  h += `<div class="aviso"><b>Uso interno.</b> ${esc(pv.aviso || 'Estimativa interna de cenário. Não é pesquisa eleitoral (Lei 9.504/97, art. 33): não divulgue.')}</div>`;
+  if (!pv.ok) return h + `<div class="caixa"><div class="vazio">${esc(pv.motivo)}</div></div>`;
+  const nomesSinal = {pesquisa: 'Pesquisas registradas', historico: 'Votos oficiais', redes: 'Redes', midia: 'Mídia'};
+  h += `<div class="g2"><div class="caixa"><h3>Cenário estimado <span class="tag ${pv.confianca === 'baixa' ? 'a' : 'ok'}">confiança ${pv.confianca}</span></h3>`;
+  for (const l of pv.linhas) {
+    const f = fichasById[l.id] || {};
+    h += `<div class="cand">${foto(f.foto, l.nome, l.cor)}<div><div class="nome">${esc(l.nome)}</div>
+      <div class="faixa">faixa provável ${l.faixa[0]}% a ${l.faixa[1]}% · chance de vencer ${l.chance}%</div>
+      <div class="trilho"><i style="left:${l.faixa[0]}%;width:${l.faixa[1] - l.faixa[0]}%;background:${l.cor}"></i><b style="width:${l.estimativa}%;background:${l.cor}"></b></div></div>
+      <div class="num">${l.estimativa}%<small>dos válidos</small></div></div>`;
+  }
+  h += `<p class="nota" style="margin-top:12px">Sinais usados: ${pv.sinais_usados.map(s => nomesSinal[s]).join(', ')}.
+    ${pv.sinais_usados.includes('pesquisa') ? '' : 'Sem pesquisa registrada a faixa fica larga: cadastre pesquisas na aba Pesquisas.'}</p></div>`;
+  h += `<div class="caixa"><h3>De onde vem cada número</h3><table><tr><th></th>${pv.sinais_usados.map(s => `<th>${nomesSinal[s]}<br><span class="nota">peso ${Math.round(pv.pesos[s] / Object.values(pv.pesos).reduce((a, b) => a + b, 0) * 100)}%</span></th>`).join('')}</tr>`;
+  for (const l of pv.linhas) h += `<tr><td><b>${esc(l.nome)}</b></td>${pv.sinais_usados.map(s => `<td>${l.sinais[s]}%</td>`).join('')}</tr>`;
+  h += `</table><p class="nota" style="margin-top:10px">Redes e mídia mostram força de presença, não voto: por isso pesam menos e são suavizadas. Votos oficiais = melhor votação de cada um na cidade (2024 ou 2026); vice leva metade dos votos da chapa.</p></div></div>`;
+  h += `<div class="caixa"><h3>Menções na mídia por semana (12 semanas)</h3>${grafSemanas()}</div>`;
+  return h;
+}
+
+function grafSemanas() {
+  const ids = P.pessoas.map(p => p.id).filter(id => P.semanas[id]);
+  if (!ids.length) return '<div class="vazio">Ainda sem menções suficientes. A leitura roda a cada 6 horas.</div>';
+  const W = 900, H = 200, max = Math.max(1, ...ids.flatMap(id => P.semanas[id]));
+  const x = i => 30 + i * (W - 50) / 11, y = v => H - 24 - v * (H - 44) / max;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;
+  for (let k = 0; k <= max; k += Math.max(1, Math.ceil(max / 4))) s += `<line x1="30" x2="${W - 20}" y1="${y(k)}" y2="${y(k)}" stroke="#EEE"/><text x="4" y="${y(k) + 4}" font-size="11" fill="#8A96A6">${k}</text>`;
+  for (let i = 0; i < 12; i++) if (i % 2 === 1) s += `<text x="${x(i)}" y="${H - 6}" font-size="11" fill="#8A96A6" text-anchor="middle">${i === 11 ? 'esta' : (11 - i) + ' sem.'}</text>`;
+  for (const id of ids) s += `<polyline fill="none" stroke="${corP(id)}" stroke-width="2.5" stroke-linejoin="round" points="${P.semanas[id].map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+  s += '</svg><div class="legenda">' + ids.map(id => `<span><i style="background:${corP(id)}"></i>${esc(nomeP(id))}</span>`).join('') + '</div>';
+  return s;
+}
+
+/* ---------------- Radar ---------------- */
+function radar() {
+  let h = titulo('Quem pode chegar', 'Pré-candidatos possíveis pela movimentação: quem já tem voto na cidade (TSE 2024), quem aparece na mídia ligada à política e quem você já acompanha. Pontos de 0 a 100.');
+  h += `<div class="caixa"><table><tr><th></th><th>Nome</th><th>Sinal</th><th>Votos 2024</th><th>Menções</th><th>Ligadas à política</th><th>Pontos</th><th></th></tr>`;
+  for (const r of P.radar) {
+    h += `<tr><td>${foto(r.foto, r.nome, '#8A96A6', 'p')}</td><td><b>${esc(r.nome)}</b><br><span class="nota">${esc(r.partido || '')} ${r.cargo_2024 ? '· ' + esc(r.cargo_2024) + ' 2024' + (r.posicao_2024 ? ' (' + r.posicao_2024 + 'º)' : '') : ''}</span></td>
+      <td><span class="tag ${r.eleito_2024 ? 'ok' : r.votos_2024 ? '' : 'q'}">${esc(r.sinal)}</span></td>
+      <td>${r.votos_2024 ? fmt(r.votos_2024) : '–'}</td><td>${r.mencoes}</td><td>${r.politicas}</td>
+      <td><b>${r.pontos}</b></td><td>${r.monitorado ? '<span class="tag">acompanhado</span>' : DEMO ? '' : `<button class="btn btn-linha btn-peq" data-seguir="${esc(r.nome)}">Acompanhar</button>`}</td></tr>`;
+  }
+  return h + `</table><p class="nota" style="margin-top:12px">Nomes vêm de notícias públicas e dos resultados oficiais. Um nome aqui é só sinal de movimentação, nunca afirmação de candidatura.</p></div>`;
+}
+
+/* ---------------- Fichas ---------------- */
+function fichas() {
+  let h = titulo('Fichas', 'Cada nome acompanhado: foto oficial do TSE, todas as votações na cidade, mídia, temas, redes e o checklist de elegibilidade.');
+  h += '<div class="fichas">';
+  for (const f of P.fichas) {
+    const r = f.redes;
+    h += `<div class="ficha" style="--c:${f.cor}"><div class="top">${foto(f.foto, f.nome, f.cor, 'g')}<div><h3>${esc(f.nome)}</h3>
+      <div class="papel">${esc(f.papel)}${f.candidato ? ' · <span class="tag q">no cenário</span>' : ''}</div>
+      ${f.instagram ? `<div class="nota">@${esc(f.instagram)}</div>` : ''}</div></div>
+      <dl><dt>Mandatos</dt><dd>${esc(f.mandatos)}</dd>
+      <dt>1º mandato?</dt><dd>${esc(f.primeiro_mandato)}</dd>
+      <dt>Mídia (90 dias)</dt><dd>${f.mencoes_90d} menções ${f.mencoes_90d ? tomTag(f.tom_90d) : ''}</dd>
+      <dt>Temas</dt><dd>${f.temas.length ? f.temas.map(([t, n]) => `${esc(t)} (${n})`).join(', ') : '–'}</dd>
+      <dt>Redes</dt><dd>${r ? `${fmt(r.seguidores)} seguidores · ${fmt(r.views)} views · ${fmt(r.curtidas)} curtidas · ${fmt(r.comentarios)} coment. <span class="nota">(${esc(r.data)})</span>` : 'sem registro'}</dd></dl>
+      <b style="font-size:.85rem">Votações na cidade</b><ul>${f.disputas.length ? f.disputas.map(d => `<li>${d.ano} · ${esc(d.cargo)}${d.chapa_de ? ' (chapa de ' + esc(d.chapa_de) + ')' : ''}: <b>${fmt(d.votos)}</b> votos${d.pct ? ' (' + d.pct + '%)' : ''} · ${esc(d.situacao)}</li>`).join('') : '<li>Não disputou em 2024 nem 2026 nesta cidade</li>'}</ul>
+      <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:.88rem">Checklist de elegibilidade</summary><ul>
+      ${f.elegibilidade.map(e => `<li>${esc(e.item)}<br><span class="nota">${esc(e.base)} · <b>${esc(e.status)}</b></span></li>`).join('')}</ul>
+      <p class="nota">Orientativo. Confirme com advogado eleitoral.</p></details></div>`;
+  }
+  h += '</div>';
+  const pref = P.tse.eleicoes.find(e => e.ano === '2024' && e.cargo === 'Prefeito');
+  const ver = P.tse.eleicoes.find(e => e.ano === '2024' && e.cargo === 'Vereador');
+  if (pref || ver) {
+    h += `<div class="caixa" style="margin-top:24px"><h3>Eleitos em 2024 na cidade</h3><div class="mini">`;
+    for (const c of (pref ? pref.candidatos.filter(c => /^eleito/i.test(c.situacao)) : []))
+      h += `<div>${foto(c.foto_local, c.nome, '#2B6CB0')}<b>${esc(tc(c.nome))}</b>Prefeito · ${esc(c.partido)}<br>${fmt(c.votos)} votos${c.vice?.length ? '<br>vice: ' + esc(tc(c.vice[0])) : ''}</div>`;
+    for (const c of (ver ? ver.candidatos.filter(c => /^eleito/i.test(c.situacao)) : []))
+      h += `<div>${foto(c.foto_local, c.nome, '#11865A')}<b>${esc(tc(c.nome))}</b>Vereador · ${esc(c.partido)}<br>${fmt(c.votos)} votos</div>`;
+    h += `</div><p class="nota" style="margin-top:10px">Quantos mandatos cada um já teve: preencha em Ajustes (o TSE aberto só traz aqui 2024 e 2026).</p></div>`;
+  }
+  return h;
+}
+const tc = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+
+/* ---------------- Votos oficiais ---------------- */
+let CARGO = 0;
+function votos() {
+  const el = P.tse.eleicoes;
+  let h = titulo('Votos oficiais na cidade', 'Resultados do TSE (resultados.tse.jus.br) só desta cidade: municipais de 2024 e gerais de 2026.');
+  if (!el.length) return h + '<div class="caixa vazio">Sem dados do TSE para esta cidade ainda.</div>';
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${el.map((e, i) => `<button class="btn btn-peq ${i === CARGO ? 'btn-quente' : 'btn-linha'}" data-cargo="${i}">${esc(e.cargo)} ${e.ano}</button>`).join('')}</div>`;
+  const e = el[CARGO];
+  h += `<div class="kpis"><div class="kpi"><b>${fmt(e.eleitores)}</b><span>eleitores</span></div><div class="kpi"><b>${fmt(e.comparecimento)}</b><span>votaram</span></div>
+    <div class="kpi"><b>${e.abstencao_pct}%</b><span>abstenção</span></div><div class="kpi"><b>${fmt(e.brancos + e.nulos)}</b><span>brancos e nulos</span></div></div>`;
+  h += `<div class="caixa"><table><tr><th></th><th>#</th><th>Candidato</th><th>Partido</th><th>Votos na cidade</th><th>%</th><th>Situação</th></tr>`;
+  e.candidatos.slice(0, 40).forEach((c, i) => {
+    h += `<tr><td>${foto(c.foto_local, c.nome, '#8A96A6', 'p')}</td><td>${i + 1}</td><td><b>${esc(tc(c.nome))}</b>${c.vice?.length ? `<br><span class="nota">vice: ${esc(tc(c.vice[0]))}</span>` : ''}</td>
+      <td>${esc(c.partido)}</td><td>${fmt(c.votos)}</td><td>${c.pct}%</td><td><span class="tag ${/^eleito/i.test(c.situacao) ? 'ok' : ''}">${esc(c.situacao)}</span></td></tr>`;
+  });
+  return h + '</table></div>';
+}
+
+/* ---------------- Mídia ---------------- */
+let FILTRO = '';
+function midia() {
+  const lista = P.noticias.filter(n => !FILTRO || n.pessoa === FILTRO);
+  let h = titulo('Mídia', 'Notícias públicas lidas a cada 6 horas (Google Notícias e feeds dos portais locais). O tom é automático: confira a matéria antes de tirar conclusão.');
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn btn-peq ${!FILTRO ? 'btn-quente' : 'btn-linha'}" data-f="">Tudo</button>
+    ${[...new Set(P.noticias.map(n => n.pessoa))].map(id => `<button class="btn btn-peq ${FILTRO === id ? 'btn-quente' : 'btn-linha'}" data-f="${esc(id)}">${esc(nomeP(id))}</button>`).join('')}</div>`;
+  h += '<div class="caixa">';
+  if (!lista.length) h += '<div class="vazio">Nada por aqui ainda.</div>';
+  for (const n of lista.slice(0, 120)) {
+    const temas = JSON.parse(n.temas || '[]');
+    h += `<div class="not"><span class="bola" style="background:${n.tom > .15 ? 'var(--verde)' : n.tom < -.15 ? 'var(--verm)' : '#C6CCD5'}"></span><div>
+      ${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.titulo)}</a>` : `<b>${esc(n.titulo)}</b>`}
+      <div class="meta">${esc(n.fonte)} · ${dataBR(n.data)} · ${esc(nomeP(n.pessoa))} ${temas.map(t => `<span class="tag">${esc(t)}</span>`).join(' ')}</div></div></div>`;
+  }
+  return h + '</div>';
+}
+
+/* ---------------- Temas ---------------- */
+function temas() {
+  const cid = Object.fromEntries(P.temas_cidade), pess = P.pessoas.filter(p => p.id !== '_cidade');
+  const max = Math.max(1, ...Object.values(cid));
+  let h = titulo('Cruzamento de temas', 'Do que a cidade fala na mídia (últimos 6 meses) e quem aparece em cada tema. Tema muito falado e sem dono é espaço para ocupar.');
+  h += `<div class="caixa" style="overflow-x:auto"><div class="mapa" style="grid-template-columns:200px 110px repeat(${pess.length},minmax(90px,1fr))">
+    <div class="cel cab">Tema</div><div class="cel cab">Cidade</div>${pess.map(p => `<div class="cel cab" style="text-align:center">${esc(p.nome)}</div>`).join('')}`;
+  const ops = [];
+  for (const t of P.temas) {
+    const v = cid[t] || 0;
+    h += `<div class="cel cab">${esc(t)}</div><div class="cel" style="background:rgba(228,87,46,${(.08 + .6 * v / max).toFixed(2)})">${v}</div>`;
+    let dono = 0;
+    for (const p of pess) {
+      const n = (P.cruzamento[p.id] || {})[t] || 0; dono = Math.max(dono, n);
+      h += `<div class="cel" style="background:${n ? p.cor + '33' : '#F6F6F3'}">${n || '·'}</div>`;
+    }
+    if (v >= 2 && dono <= 1) ops.push([t, v]);
+  }
+  h += '</div></div>';
+  h += `<div class="caixa"><h3>Temas sem dono</h3>${ops.length ? '<ul style="list-style:none">' + ops.sort((a, b) => b[1] - a[1]).map(([t, v]) => `<li style="padding:6px 0"><b>${esc(t)}</b>: ${v} notícias na cidade e quase ninguém associado.</li>`).join('') + '</ul>' : '<div class="vazio">Nenhum tema livre com os dados de agora.</div>'}</div>`;
+  return h;
+}
+
+/* ---------------- Vice ---------------- */
+let VICE = '';
+function vice() {
+  const cands = P.pessoas.filter(p => p.candidato);
+  VICE = VICE || (cands.find(p => p.principal) || cands[0] || {}).id;
+  let h = titulo('Quem pode ser um bom vice', 'Cruza os perfis dos vereadores mais votados de 2024 com o candidato: voto próprio, temas que ele completa, partido fora do bloco adversário e tom na mídia.');
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${cands.map(p => `<button class="btn btn-peq ${p.id === VICE ? 'btn-quente' : 'btn-linha'}" data-vice="${p.id}">Para ${esc(p.nome)}</button>`).join('')}</div>`;
+  const l = P.vice[VICE] || [];
+  h += `<div class="caixa"><table><tr><th></th><th>Nome</th><th>Votos 2024</th><th>Completa os temas</th><th>Partido</th><th>Tom na mídia</th><th>Pontos</th></tr>`;
+  for (const v of l) h += `<tr><td>${foto(v.foto, v.nome, '#8A96A6', 'p')}</td><td><b>${esc(v.nome)}</b>${v.eleito_2024 ? ' <span class="tag ok">vereador</span>' : ''}</td><td>${fmt(v.votos_2024)}</td>
+    <td>${v.temas_que_completa.map(t => `<span class="tag">${esc(t)}</span>`).join(' ') || '–'}</td>
+    <td>${esc(v.partido)} ${v.mesmo_partido_do_bloco_rival ? '<span class="tag ruim">bloco rival</span>' : ''}</td><td>${v.tom_midia == null ? '–' : tomTag(v.tom_midia)}</td><td><b>${v.pontos}</b></td></tr>`;
+  if (!l.length) h += '<tr><td colspan="7" class="vazio">Sem dados de vereadores para esta cidade.</td></tr>';
+  return h + `</table><p class="nota" style="margin-top:12px">Lista para abrir conversa, não decisão. Antes de convidar, confira elegibilidade, filiação até 6 meses antes da eleição e afinidade pessoal.</p></div>`;
+}
+
+/* ---------------- Pesquisas ---------------- */
+function pesquisas() {
+  const cands = P.pessoas.filter(p => p.candidato);
+  let h = titulo('Pesquisas registradas', 'Só entram pesquisas com número de registro no TSE (sistema PesqEle). Elas são o sinal mais forte do cenário.');
+  if (!DEMO) h += `<div class="caixa"><h3>Cadastrar pesquisa</h3><form class="linha" id="fp">
+    <div><label>Instituto</label><input name="instituto" required></div>
+    <div><label>Registro no TSE</label><input name="registro" placeholder="MG-00000/2028" required></div>
+    <div><label>Data do campo</label><input name="data" type="date" required></div>
+    <div><label>Entrevistas</label><input name="amostra" type="number" min="50" required></div>
+    <div><label>Margem (±%)</label><input name="margem" type="number" step="0.1"></div>
+    <div><label>Tipo</label><select name="tipo"><option>estimulada</option><option>espontânea</option></select></div>
+    ${cands.map(p => `<div><label>${esc(p.nome)} (%)</label><input name="r_${p.id}" type="number" step="0.1" required></div>`).join('')}
+    <div><label>Indecisos, brancos e nulos (%)</label><input name="indecisos" type="number" step="0.1"></div>
+    <div><button class="btn btn-quente">Salvar</button></div></form><div class="erro" id="ep"></div></div>`;
+  h += `<div class="caixa"><table><tr><th>Data</th><th>Instituto</th><th>Registro</th><th>Amostra</th><th>Resultados</th><th></th></tr>`;
+  for (const r of P.pesquisas) {
+    const res = JSON.parse(r.resultados || '{}');
+    h += `<tr><td>${esc(r.data)}</td><td>${esc(r.instituto)}</td><td>${esc(r.registro)}</td><td>${fmt(r.amostra)} (±${r.margem}%)</td>
+      <td>${Object.entries(res).map(([k, v]) => `${esc(nomeP(k))} ${v}%`).join(' · ')}</td><td>${DEMO ? '' : `<button class="btn btn-linha btn-peq" data-apagar="pesquisa:${r.id}">Apagar</button>`}</td></tr>`;
+  }
+  if (!P.pesquisas.length) h += '<tr><td colspan="6" class="vazio">Nenhuma pesquisa registrada cadastrada.</td></tr>';
+  return h + '</table></div>';
+}
+
+/* ---------------- Redes ---------------- */
+function redes() {
+  let h = titulo('Redes sociais', 'Números públicos dos perfis. Anote uma vez por semana: mediana de visualizações, curtidas e comentários dos últimos posts.');
+  if (!DEMO) h += `<div class="caixa"><h3>Anotar números</h3><form class="linha" id="fr">
+    <div><label>Pessoa</label><select name="pessoa">${P.pessoas.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></div>
+    <div><label>Rede</label><select name="rede"><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>YouTube</option></select></div>
+    <div><label>Data</label><input name="data" type="date" required value="${new Date().toISOString().slice(0, 10)}"></div>
+    <div><label>Seguidores</label><input name="seguidores" type="number"></div>
+    <div><label>Views (mediana)</label><input name="views" type="number" required></div>
+    <div><label>Curtidas (mediana)</label><input name="curtidas" type="number" required></div>
+    <div><label>Comentários (mediana)</label><input name="comentarios" type="number" required></div>
+    <div><label>Posts no mês</label><input name="posts_mes" type="number"></div>
+    <div><button class="btn btn-quente">Salvar</button></div></form></div>`;
+  h += `<div class="caixa"><table><tr><th>Data</th><th>Pessoa</th><th>Rede</th><th>Seguidores</th><th>Views</th><th>Curtidas</th><th>Coment.</th><th>Engaj./view</th><th></th></tr>`;
+  for (const r of P.redes) h += `<tr><td>${esc(r.data)}</td><td><b>${esc(nomeP(r.pessoa))}</b></td><td>${esc(r.rede)}</td><td>${fmt(r.seguidores)}</td><td>${fmt(r.views)}</td><td>${fmt(r.curtidas)}</td><td>${fmt(r.comentarios)}</td>
+    <td>${r.views ? ((r.curtidas + r.comentarios) / r.views * 100).toFixed(1) + '%' : '–'}</td><td>${DEMO ? '' : `<button class="btn btn-linha btn-peq" data-apagar="redes:${r.id}">Apagar</button>`}</td></tr>`;
+  if (!P.redes.length) h += '<tr><td colspan="9" class="vazio">Nenhum número anotado.</td></tr>';
+  return h + '</table></div>';
+}
+
+/* ---------------- Ajustes ---------------- */
+function ajustes() {
+  if (DEMO) return titulo('Ajustes', '') + '<div class="caixa vazio">Na versão contratada você escolhe quem acompanhar, cadastra cidades e cria acessos para a sua equipe.</div>';
+  let h = titulo('Ajustes', 'Quem acompanhar nesta cidade. Marque "no cenário" para quem deve entrar na estimativa.');
+  h += `<div class="caixa"><table><tr><th>Nome</th><th>Papel</th><th>No cenário</th><th>Mandatos</th><th>Bloco</th><th></th></tr>`;
+  for (const p of P.pessoas) h += `<tr><td><b style="color:${p.cor}">${esc(p.nome)}</b></td><td>${esc(p.papel || '')}</td><td>${p.candidato ? 'sim' : 'não'}</td>
+    <td>${esc((P.fichas.find(f => f.id === p.id) || {}).mandatos || '')}</td><td></td><td><button class="btn btn-linha btn-peq" data-editar="${p.id}">Editar</button></td></tr>`;
+  h += `</table></div><div class="caixa"><h3 id="tf">Acompanhar alguém novo</h3><form class="linha" id="fpess">
+    <input type="hidden" name="id">
+    <div><label>Nome</label><input name="nome" required></div>
+    <div><label>Papel</label><input name="papel" placeholder="Vereador, pré-candidato..."></div>
+    <div><label>Instagram (sem @)</label><input name="instagram"></div>
+    <div><label>Nome de urna (TSE)</label><input name="nome_tse" placeholder="como aparece na urna"></div>
+    <div><label>Palavras para achar na mídia</label><input name="palavras" placeholder="separe por vírgula"></div>
+    <div><label>Mandatos</label><input name="mandatos" placeholder="ex.: 2 (vereador 2016 e 2020)"></div>
+    <div><label>1º mandato?</label><select name="primeiro_mandato"><option>PENDENTE</option><option>sim</option><option>não</option></select></div>
+    <div><label>Bloco</label><select name="bloco"><option value="">neutro</option><option value="aliado">aliado</option><option value="adversario">adversário</option></select></div>
+    <div><label>Cor</label><input name="cor" type="color" value="#2B6CB0"></div>
+    <div><label><input name="candidato" type="checkbox" style="width:auto"> No cenário</label></div>
+    <div><button class="btn btn-quente">Salvar</button></div></form><div class="erro" id="epess"></div></div>`;
+  if (EU.admin) h += `<div class="g2"><div class="caixa"><h3>Nova cidade</h3><form class="linha" id="fcid">
+      <div><label>Cidade</label><input name="nome" required></div><div><label>UF</label><input name="uf" maxlength="2" required></div>
+      <div><label>Feed RSS de portal local (opcional)</label><input name="feed"></div><div><button class="btn btn-quente">Adicionar</button></div></form>
+      <p class="nota" style="margin-top:8px">Os votos do TSE e as fotos entram na hora; a mídia, em alguns minutos.</p><div class="erro" id="ecid"></div></div>
+    <div class="caixa"><h3>Clientes (acessos vendidos)</h3><div id="lusu" class="nota">carregando…</div><form class="linha" id="fusu" style="margin-top:12px">
+      <div><label>Usuário</label><input name="login" required></div><div><label>Nome</label><input name="nome"></div>
+      <div><label>Senha</label><input name="senha" type="text" placeholder="vazio = mantém"></div>
+      <div><label>Cidades (slugs, vírgula)</label><input name="cidades" placeholder="${esc(CIDADE)}"></div>
+      <div><label>Acesso até</label><input name="validade" type="date"></div><div><button class="btn btn-quente">Salvar</button></div></form><div class="erro" id="eusu"></div></div></div>`;
+  return h;
+}
+
+/* ---------------- ações depois de desenhar ---------------- */
+const formObj = f => Object.fromEntries(new FormData(f).entries());
+const POS = {
+  cenario() { const b = $('#coletar'); if (b) b.onclick = async () => { b.textContent = 'Lendo…'; b.disabled = true; try { const r = await api('/api/coletar', {cidade: CIDADE}); alert(r.novas + ' notícias novas.'); } catch (e) { alert(e.message); } carregar(CIDADE); }; },
+  radar() { document.querySelectorAll('[data-seguir]').forEach(b => b.onclick = () => { ABA = 'ajustes'; desenhar(); const f = $('#fpess'); f.nome.value = b.dataset.seguir; f.nome_tse.value = b.dataset.seguir.toUpperCase(); f.palavras.value = b.dataset.seguir.toLowerCase(); f.scrollIntoView(); }); },
+  votos() { document.querySelectorAll('[data-cargo]').forEach(b => b.onclick = () => { CARGO = +b.dataset.cargo; desenhar(); }); },
+  midia() { document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { FILTRO = b.dataset.f; desenhar(); }); },
+  vice() { document.querySelectorAll('[data-vice]').forEach(b => b.onclick = () => { VICE = b.dataset.vice; desenhar(); }); },
+  pesquisas() {
+    apagar();
+    const f = $('#fp'); if (!f) return;
+    f.onsubmit = async e => { e.preventDefault(); const o = formObj(f), res = {};
+      Object.keys(o).filter(k => k.startsWith('r_')).forEach(k => res[k.slice(2)] = +o[k]);
+      try { await api('/api/pesquisa', {...o, cidade: CIDADE, resultados: res}); carregar(CIDADE); } catch (x) { $('#ep').textContent = x.message; } };
+  },
+  redes() { apagar(); const f = $('#fr'); if (f) f.onsubmit = async e => { e.preventDefault(); await api('/api/redes', {...formObj(f), cidade: CIDADE}); carregar(CIDADE); }; },
+  async ajustes() {
+    if (DEMO) return;
+    const f = $('#fpess');
+    document.querySelectorAll('[data-editar]').forEach(b => b.onclick = async () => {
+      const c = await api('/api/config?cidade=' + CIDADE), p = c.pessoas.find(x => x.id === b.dataset.editar);
+      for (const k of ['id', 'nome', 'papel', 'instagram', 'mandatos', 'primeiro_mandato', 'bloco', 'cor']) if (f[k]) f[k].value = p[k] || (k === 'primeiro_mandato' ? 'PENDENTE' : '');
+      f.nome_tse.value = (p.nome_tse || []).join(', '); f.palavras.value = (p.palavras || []).join(', '); f.candidato.checked = !!p.candidato;
+      $('#tf').textContent = 'Editar ' + p.nome; f.scrollIntoView({behavior: 'smooth'});
+    });
+    f.onsubmit = async e => { e.preventDefault(); const o = formObj(f);
+      const lista = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
+      const pessoa = {...o, candidato: f.candidato.checked, nome_tse: lista(o.nome_tse).map(x => x.toUpperCase()), palavras: lista(o.palavras).map(x => x.toLowerCase())};
+      if (!pessoa.id) delete pessoa.id; if (!pessoa.palavras.length) delete pessoa.palavras; if (!pessoa.nome_tse.length) delete pessoa.nome_tse;
+      try { await api('/api/pessoa', {cidade: CIDADE, pessoa}); carregar(CIDADE); } catch (x) { $('#epess').textContent = x.message; } };
+    if (!EU.admin) return;
+    $('#fcid').onsubmit = async e => { e.preventDefault(); const o = formObj(e.target);
+      try { const r = await api('/api/cidade', {nome: o.nome, uf: o.uf, feeds: [o.feed]}); location.reload(); } catch (x) { $('#ecid').textContent = x.message; } };
+    const us = await api('/api/usuarios');
+    $('#lusu').innerHTML = us.map(u => `<div>${esc(u.login)} · ${esc(u.nome)} · ${u.cidades.join(', ')}${u.validade ? ' · até ' + esc(u.validade) : ''}</div>`).join('');
+    $('#fusu').onsubmit = async e => { e.preventDefault(); const o = formObj(e.target);
+      try { await api('/api/usuarios', {...o, cidades: (o.cidades || CIDADE).split(',').map(x => x.trim()).filter(Boolean)}); desenhar(); } catch (x) { $('#eusu').textContent = x.message; } };
+  },
+};
+function apagar() {
+  document.querySelectorAll('[data-apagar]').forEach(b => b.onclick = async () => {
+    if (!confirm('Apagar este registro?')) return;
+    const [tipo, id] = b.dataset.apagar.split(':'); await api('/api/apagar', {cidade: CIDADE, tipo, id}); carregar(CIDADE);
+  });
+}
+
+iniciar();

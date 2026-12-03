@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Pulso Eleitoral</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=1">
+</head>
+<body>
+<div class="entrar">
+  <form class="cartao" id="f">
+    <a class="marca" href="index.html"><svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="8" fill="#0C1A2A"/><path d="M4 18h6l3-8 5 14 3-6h7" stroke="#E4572E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulso Eleitoral</a>
+    <h1>Entrar no painel</h1>
+    <p>Use o usuário e a senha que a equipe entregou.</p>
+    <label for="l">Usuário</label><input id="l" autocomplete="username" required>
+    <label for="s">Senha</label><input id="s" type="password" autocomplete="current-password" required>
+    <button class="btn btn-quente" style="width:100%;justify-content:center;margin-top:18px">Entrar</button>
+    <div class="erro" id="e"></div>
+    <p style="margin-top:14px;font-size:.85rem"><a href="painel.html?demo=1">Ver a demonstração sem login</a></p>
+  </form>
+</div>
+<script>
+const f = document.getElementById('f'), e = document.getElementById('e');
+if (location.hostname.endsWith('github.io')) e.textContent = 'O painel com login abre no endereço que a equipe enviou. Aqui você vê a demonstração.';
+f.onsubmit = async ev => {
+  ev.preventDefault(); e.textContent = '';
+  try {
+    const r = await fetch('/api/entrar', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({login: l.value, senha: s.value})});
+    const j = await r.json();
+    if (j.ok) location.href = 'painel.html'; else e.textContent = j.erro || 'Não deu certo.';
+  } catch { e.textContent = 'O painel não está ligado neste endereço.'; }
+};
+</script>
+</body>
+</html>
