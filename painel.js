@@ -24,7 +24,7 @@ const corP = id => (P.pessoas.find(p => p.id === id) || {}).cor || '#8A96A6';
 const dataBR = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 
 const ABAS = [
-  ['cenario', 'Cenário'], ['radar', 'Quem pode chegar'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
+  ['cenario', 'Cenário'], ['radar', 'Quem pode chegar'], ['cruzar', 'Cruzar perfis'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
   ['midia', 'Mídia'], ['temas', 'Temas'], ['vice', 'Vice'], ['pesquisas', 'Pesquisas'], ['redes', 'Redes'], ['ajustes', 'Ajustes'],
 ];
 
@@ -54,7 +54,7 @@ async function carregar(slug) {
 
 function desenhar() {
   document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.a === ABA));
-  $('#conteudo').innerHTML = ({cenario, radar, fichas, votos, midia, temas, vice, pesquisas, redes, ajustes})[ABA]();
+  $('#conteudo').innerHTML = ({cenario, radar, cruzar, fichas, votos, midia, temas, vice, pesquisas, redes, ajustes})[ABA]();
   (POS[ABA] || (() => {}))();
   window.scrollTo({top: 0});
 }
@@ -112,16 +112,29 @@ function grafSemanas() {
 /* ---------------- Radar ---------------- */
 function radar() {
   let h = titulo('Quem pode chegar', 'Pré-candidatos possíveis pela movimentação: quem já tem voto na cidade (TSE 2024), quem aparece na mídia ligada à política e quem você já acompanha. Pontos de 0 a 100.');
-  h += `<div class="caixa"><table><tr><th></th><th>Nome</th><th>Sinal</th><th>Mandatos</th><th>Votos 2024</th><th>Redes</th><th>Menções</th><th>Pontos</th><th></th></tr>`;
-  for (const r of P.radar) {
+  h += `<div class="caixa"><h3>Como os pontos são calculados (0 a 100)</h3><table>
+    <tr><td><b>até 45</b></td><td><b>Votos de 2024</b> na cidade, comparados com o mais votado do mesmo cargo (o vereador mais votado ganha 45; quem teve metade dos votos dele, 22,5). Vice entra com metade dos votos da chapa.</td></tr>
+    <tr><td><b>até 25</b></td><td><b>Força nas redes</b>: raiz de (views por post × (curtidas + 2 × comentários)) + seguidores ÷ 50, comparada com o perfil mais forte da cidade. Comentário vale o dobro porque mostra conversa de verdade.</td></tr>
+    <tr><td><b>até 20</b></td><td><b>Menções na imprensa</b>: quantas notícias citam o nome, comparadas com o mais citado.</td></tr>
+    <tr><td><b>até 10</b></td><td><b>Menções ligadas à política</b>: notícias em que o nome aparece junto de palavras como prefeito, vereador, candidato ou eleição (2 pontos por notícia, até 5).</td></tr>
+    </table><p class="nota" style="margin-top:8px">Os pontos medem movimentação e base, não intenção de voto. Quem nunca disputou só pontua por redes e imprensa: anotar as redes toda semana deixa a comparação justa.</p></div>`;
+  const aptos = P.radar.filter(r => !r.prefeito_2028 || r.prefeito_2028.pode), fora = P.radar.filter(r => r.prefeito_2028 && !r.prefeito_2028.pode);
+  h += `<div class="caixa"><h3>Podem disputar prefeito em 2028</h3>${tabelaRadar(aptos)}</div>`;
+  if (fora.length) h += `<div class="caixa"><h3>Não podem ser prefeito em 2028, mas pesam como apoio</h3>${tabelaRadar(fora)}</div>`;
+  return h + `<p class="nota">Nomes vêm de notícias públicas e dos resultados oficiais. Um nome aqui é só sinal de movimentação, nunca afirmação de candidatura.</p>`;
+}
+
+function tabelaRadar(lista) {
+  let h = `<table><tr><th></th><th>Nome</th><th>Sinal</th><th>Mandatos</th><th>Votos 2024</th><th>Redes</th><th>Menções</th><th>Pontos</th><th></th></tr>`;
+  for (const r of lista) {
     h += `<tr><td>${foto(r.foto, r.nome, '#8A96A6', 'p')}</td><td><b>${esc(r.nome)}</b><br><span class="nota">${perfilTxt(r.perfil)}${esc(r.partido || '')} ${r.cargo_2024 ? '· ' + esc(r.cargo_2024) + ' 2024' + (r.posicao_2024 ? ' (' + r.posicao_2024 + 'º)' : '') : ''}</span></td>
-      <td><span class="tag ${r.eleito_2024 ? 'ok' : r.votos_2024 ? '' : 'q'}">${esc(r.sinal)}</span></td>
+      <td><span class="tag ${r.prefeito_2028 && !r.prefeito_2028.pode ? 'ruim' : r.eleito_2024 ? 'ok' : r.votos_2024 ? '' : 'q'}">${esc(r.sinal)}</span>${r.prefeito_2028 && r.prefeito_2028.motivo ? `<br><span class="nota">${esc(r.prefeito_2028.motivo)}</span>` : ''}</td>
       <td>${r.mandatos ? `<b>${r.mandatos}</b><br><span class="nota">${esc((r.mandatos_lista || []).join(', '))}</span>` : (r.nunca_candidato ? '<span class="tag q">nunca disputou</span>' : '0')}${r.primeiro_mandato ? ' <span class="tag a">1º mandato</span>' : ''}</td>
       <td>${r.votos_2024 ? fmt(r.votos_2024) + (r.vice_de ? `<br><span class="nota">vice de ${esc(r.vice_de)}</span>` : '') : '–'}</td>
       <td>${r.redes ? `${fmt(r.redes.seguidores)} seg.<br><span class="nota">${fmt(r.redes.views)} views/post</span>` : '–'}</td><td>${r.mencoes}</td>
       <td><b>${r.pontos}</b></td><td>${r.monitorado ? '<span class="tag">acompanhado</span>' : DEMO ? '' : `<button class="btn btn-linha btn-peq" data-seguir="${esc(r.nome)}">Acompanhar</button>`}</td></tr>`;
   }
-  return h + `</table><p class="nota" style="margin-top:12px">Nomes vêm de notícias públicas e dos resultados oficiais. Um nome aqui é só sinal de movimentação, nunca afirmação de candidatura.</p></div>`;
+  return h + '</table>';
 }
 
 function perfilTxt(pf) {
@@ -131,6 +144,39 @@ function perfilTxt(pf) {
 }
 const mandTag = c => c.mandatos == null ? '' : c.primeiro_mandato ? '<span class="tag a">1º mandato</span>' : `<span class="tag">${c.mandatos}º mandato</span>`;
 
+/* ---------------- Cruzar perfis ---------------- */
+function cruzar() {
+  const C = P.cruzar || {ligacoes: [], perfis: {}}, porId = Object.fromEntries(P.fichas.map(f => [f.id, f]));
+  const rad = Object.fromEntries(P.radar.filter(r => r.pessoa_id).map(r => [r.pessoa_id, r]));
+  let h = titulo('Cruzar perfis', 'Todos os acompanhados lado a lado: carreira, voto, redes, imprensa e temas. Embaixo, o que liga um ao outro.',
+    DEMO ? '' : `<button class="btn btn-linha btn-peq" id="todos">Acompanhar todos do radar</button>`);
+  h += `<div class="caixa" style="overflow-x:auto"><table><tr><th></th><th>Nome</th><th>Pode ser prefeito em 2028?</th><th>Mandatos</th><th>Votos 2024</th><th>Redes</th><th>Ritmo</th><th>Imprensa</th><th>Temas</th><th>Anda com</th></tr>`;
+  const lista = [...P.fichas].sort((a, b) => ((rad[b.id] || {}).pontos || 0) - ((rad[a.id] || {}).pontos || 0));
+  for (const f of lista) {
+    const r = rad[f.id] || {}, pf = C.perfis[f.id] || {}, re = f.redes;
+    const p28 = f.prefeito_2028 || {pode: true};
+    h += `<tr><td>${foto(f.foto, f.nome, f.cor, 'p')}</td><td><b>${esc(f.nome)}</b><br><span class="nota">${perfilTxt(f.perfil).replace(/ · $/, '')}</span></td>
+      <td>${p28.pode ? (p28.atencao ? '<span class="tag a">sim, conferir</span>' : '<span class="tag ok">sim</span>') : '<span class="tag ruim">não</span>'}</td>
+      <td>${esc(String(f.mandatos).split(' ')[0])}${f.primeiro_mandato === 'sim' ? ' <span class="tag a">1º</span>' : ''}</td>
+      <td>${r.votos_2024 ? fmt(r.votos_2024) : '–'}</td>
+      <td>${re ? `${fmt(re.seguidores)} seg.<br><span class="nota">${fmt(re.views)} views · ${fmt(re.curtidas)} curt.</span>` : `<span class="nota">${f.instagram ? 'sem leitura' : 'falta o @'}</span>`}</td>
+      <td>${pf.posts_30d != null ? pf.posts_30d + ' posts/mês<br><span class="nota">último ' + esc(pf.ultimo_post) + '</span>' : '–'}</td>
+      <td>${f.mencoes_90d} ${f.mencoes_90d ? tomTag(f.tom_90d) : ''}</td>
+      <td>${(f.temas || []).slice(0, 3).map(([t]) => `<span class="tag">${esc(t)}</span>`).join(' ') || '–'}</td>
+      <td class="nota">${(pf.parceiros || []).slice(0, 4).map(x => '@' + esc(x)).join(' ') || '–'}</td></tr>`;
+  }
+  h += '</table></div>';
+  h += `<div class="caixa"><h3>O que liga um ao outro</h3>`;
+  if (!C.ligacoes.length) h += '<div class="vazio">Nenhuma ligação ainda. Acompanhe mais nomes e leia as redes para aparecerem parcerias.</div>';
+  for (const l of C.ligacoes) {
+    const a = porId[l.a] || {nome: l.a}, b = porId[l.b] || {nome: l.b};
+    h += `<div class="not" style="grid-template-columns:auto auto 1fr;align-items:center">${foto(a.foto, a.nome, a.cor, 'p')}${foto(b.foto, b.nome, b.cor, 'p')}
+      <div><b>${esc(a.nome)} ↔ ${esc(b.nome)}</b><div class="meta">${l.motivos.map(esc).join(' · ')}</div></div></div>`;
+  }
+  h += `<p class="nota" style="margin-top:10px">Ligações vêm de dados públicos: resultados do TSE, notícias e posts públicos (parceria = post em conjunto ou marcação). Mostram proximidade, não acordo político.</p></div>`;
+  return h;
+}
+
 /* ---------------- Fichas ---------------- */
 function fichas() {
   let h = titulo('Fichas', 'Cada nome acompanhado: foto oficial do TSE, todas as votações na cidade, mídia, temas, redes e o checklist de elegibilidade.');
@@ -138,7 +184,7 @@ function fichas() {
   for (const f of P.fichas) {
     const r = f.redes;
     h += `<div class="ficha" style="--c:${f.cor}"><div class="top">${foto(f.foto, f.nome, f.cor, 'g')}<div><h3>${esc(f.nome)}</h3>
-      <div class="papel">${esc(f.papel)}${f.candidato ? ' · <span class="tag q">no cenário</span>' : ''}</div>
+      <div class="papel">${esc(f.papel)}${f.candidato ? ' · <span class="tag q">no cenário</span>' : ''}${f.prefeito_2028 && !f.prefeito_2028.pode ? ' <span class="tag ruim">não pode ser prefeito em 2028</span>' : ''}</div>
       ${f.instagram ? `<div class="nota">@${esc(f.instagram)}</div>` : ''}</div></div>
       <dl><dt>Mandatos</dt><dd>${esc(f.mandatos)}</dd>
       <dt>1º mandato?</dt><dd>${esc(f.primeiro_mandato)}</dd>
@@ -148,7 +194,7 @@ function fichas() {
       <dt>Redes</dt><dd>${r ? `${fmt(r.seguidores)} seguidores · ${fmt(r.views)} views · ${fmt(r.curtidas)} curtidas · ${fmt(r.comentarios)} coment. <span class="nota">(${esc(r.data)})</span>` : 'sem registro'}</dd></dl>
       <b style="font-size:.85rem">Carreira eleitoral na cidade (2016 a 2026)</b><ul>${(f.carreira || []).length ? f.carreira.map(d => `<li>${d.ano} · ${esc(d.cargo)} · ${esc(d.partido || '')}${d.votos ? ' · <b>' + fmt(d.votos) + '</b> votos' : ''} · ${d.eleito ? '<span class="tag ok">' + esc(d.resultado) + '</span>' : esc(d.resultado)}</li>`).join('') : '<li>Nunca disputou eleição na cidade desde 2016</li>'}</ul>
       <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:.88rem">Checklist de elegibilidade</summary><ul>
-      ${f.elegibilidade.map(e => `<li>${esc(e.item)}<br><span class="nota">${esc(e.base)} · <b>${esc(e.status)}</b></span></li>`).join('')}</ul>
+      ${f.elegibilidade.map(e => `<li${e.impede ? ' style="color:var(--verm)"' : ''}>${esc(e.item)}<br><span class="nota">${esc(e.base)} · <b>${esc(e.status)}</b></span></li>`).join('')}</ul>
       <p class="nota">Orientativo. Confirme com advogado eleitoral.</p></details></div>`;
   }
   h += '</div>';
@@ -268,7 +314,8 @@ function pesquisas() {
 
 /* ---------------- Redes ---------------- */
 function redes() {
-  let h = titulo('Redes sociais', 'Números públicos dos perfis. Anote uma vez por semana: mediana de visualizações, curtidas e comentários dos últimos posts.');
+  let h = titulo('Redes sociais', 'Números públicos dos perfis. Com a chave do Apify, o robô lê todos os perfis toda semana; sem ela, anote aqui a mediana dos últimos posts.',
+    DEMO ? '' : `<button class="btn btn-quente btn-peq" id="lerredes">Ler as redes agora</button>`);
   if (!DEMO) h += `<div class="caixa"><h3>Anotar números</h3><form class="linha" id="fr">
     <div><label>Pessoa</label><select name="pessoa">${P.pessoas.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></div>
     <div><label>Rede</label><select name="rede"><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>YouTube</option></select></div>
@@ -333,7 +380,8 @@ const POS = {
       Object.keys(o).filter(k => k.startsWith('r_')).forEach(k => res[k.slice(2)] = +o[k]);
       try { await api('/api/pesquisa', {...o, cidade: CIDADE, resultados: res}); carregar(CIDADE); } catch (x) { $('#ep').textContent = x.message; } };
   },
-  redes() { apagar(); const f = $('#fr'); if (f) f.onsubmit = async e => { e.preventDefault(); await api('/api/redes', {...formObj(f), cidade: CIDADE}); carregar(CIDADE); }; },
+  cruzar() { const b = $('#todos'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Adicionando…'; const r = await api('/api/acompanhar_todos', {cidade: CIDADE}); alert(r.novos + ' nomes adicionados. Coloque o @ de cada um em Ajustes para as redes entrarem.'); carregar(CIDADE); }; },
+  redes() { apagar(); const lr = $('#lerredes'); if (lr) lr.onclick = async () => { lr.disabled = true; lr.textContent = 'Lendo…'; try { const r = await api('/api/ler_redes', {cidade: CIDADE}); alert(r.perfis + ' perfis lidos.'); carregar(CIDADE); } catch (e) { alert(e.message); lr.disabled = false; lr.textContent = 'Ler as redes agora'; } }; const f = $('#fr'); if (f) f.onsubmit = async e => { e.preventDefault(); await api('/api/redes', {...formObj(f), cidade: CIDADE}); carregar(CIDADE); }; },
   async ajustes() {
     if (DEMO) return;
     const f = $('#fpess');
