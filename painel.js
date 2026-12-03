@@ -48,7 +48,7 @@ async function iniciar() {
 async function carregar(slug) {
   CIDADE = slug;
   $('#conteudo').innerHTML = '<div class="carregando">Juntando mídia, redes, pesquisas e votos…</div>';
-  P = DEMO ? await (await fetch('demo.json')).json() : await api('/api/painel?cidade=' + slug);
+  P = DEMO ? await (await fetch('demo.json?t=' + Date.now(), {cache: 'no-store'})).json() : await api('/api/painel?cidade=' + slug);
   desenhar();
 }
 
