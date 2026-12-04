@@ -93,3 +93,4 @@ form.linha label{margin:0 0 4px}
 .vice-op{border-top:1px solid var(--linha);padding:10px 0}
 .vice-op ul{margin-top:6px}
 .vice-op li.alerta{color:var(--verm);font-weight:600}
+.cmp{font-size:.8rem;margin-top:6px}.cmp td,.cmp th{padding:4px 6px}.cmp td:first-child{color:var(--cinza)}
