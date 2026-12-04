@@ -370,9 +370,9 @@ let GRUPO = 'com';
 const lnk = (t, u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
 function blocoComparativo(c) {
   const ps = c.pessoas;
-  const v = n => n === null || n === undefined ? '—' : fmt(Math.round(n));
+  const v = n => n === null || n === undefined ? '—' : typeof n === 'string' ? esc(n) : fmt(Math.round(n));
   const tab = `<div style="overflow-x:auto"><table class="cmp"><tr><th></th>${ps.map(p => `<th>${esc(p.nome)}${p.disputa ? '' : '<br><small class="nota">não pode ser prefeito</small>'}</th>`).join('')}</tr>
-    ${c.linhas.map(l => { const vals = ps.filter(p => p.disputa).map(p => l.valores[p.id] ?? -1); const mx = Math.max(...vals);
+    ${c.linhas.map(l => { const vals = ps.filter(p => p.disputa).map(p => typeof l.valores[p.id] === 'number' ? l.valores[p.id] : -1); const mx = Math.max(...vals);
       return `<tr><td title="${esc(l.explica)}">${esc(l.metrica)}</td>${ps.map(p => `<td${p.disputa && l.valores[p.id] === mx && mx > 0 ? ' style="font-weight:700;color:var(--verde)"' : ''}>${v(l.valores[p.id])}</td>`).join('')}</tr>`; }).join('')}</table></div>
     <div class="nota">Em verde, o maior número entre quem pode disputar a prefeitura. Fontes: TSE, Câmara, imprensa e perfis públicos.</div>`;
   const pl = c.plano_90;
