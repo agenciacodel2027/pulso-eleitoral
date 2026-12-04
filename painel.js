@@ -368,10 +368,36 @@ function ajustes() {
 /* ---------------- Análise completa ---------------- */
 let GRUPO = 'com';
 const lnk = (t, u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
+function blocoComparativo(c) {
+  const ps = c.pessoas;
+  const v = n => n === null || n === undefined ? '—' : fmt(Math.round(n));
+  const tab = `<div style="overflow-x:auto"><table class="cmp"><tr><th></th>${ps.map(p => `<th>${esc(p.nome)}${p.disputa ? '' : '<br><small class="nota">não pode ser prefeito</small>'}</th>`).join('')}</tr>
+    ${c.linhas.map(l => { const vals = ps.filter(p => p.disputa).map(p => l.valores[p.id] ?? -1); const mx = Math.max(...vals);
+      return `<tr><td title="${esc(l.explica)}">${esc(l.metrica)}</td>${ps.map(p => `<td${p.disputa && l.valores[p.id] === mx && mx > 0 ? ' style="font-weight:700;color:var(--verde)"' : ''}>${v(l.valores[p.id])}</td>`).join('')}</tr>`; }).join('')}</table></div>
+    <div class="nota">Em verde, o maior número entre quem pode disputar a prefeitura. Fontes: TSE, Câmara, imprensa e perfis públicos.</div>`;
+  const pl = c.plano_90;
+  const d = s => s.split('-').reverse().join('/');
+  return `<div class="caixa" style="margin-top:12px;border:2px solid var(--verde)">
+    <h3>Você comparado aos adversários</h3>${tab}
+    <div class="g2" style="gap:12px;margin-top:10px">
+      <div><b class="mini-tit ruim">Onde você está atrás</b><ul>${c.atras.map(a => `<li>${esc(a)}</li>`).join('') || '<li class="nota">Em nenhum número</li>'}</ul></div>
+      <div><b class="mini-tit ok">Onde você está na frente</b><ul>${c.frente.map(a => `<li>${esc(a)}</li>`).join('') || '<li class="nota">—</li>'}</ul></div>
+    </div>
+    ${c.melhorar.length ? `<b class="mini-tit ruim" style="display:block;margin-top:14px">O que melhorar, e por quê</b><ul>${c.melhorar.map(m => `<li><b>${esc(m.ponto)}.</b> ${esc(m.por_que)} <span class="nota">· ${esc(m.fonte)}</span></li>`).join('')}</ul>` : ''}
+  </div>
+  ${pl ? `<div class="caixa" style="margin-top:12px">
+    <h3>Plano de 90 dias · ${d(pl.inicio)} a ${d(pl.fim)}</h3><p>${esc(pl.objetivo)}</p>
+    <table class="cmp"><tr><th>Meta</th><th>Hoje</th><th>Em 90 dias</th></tr>${pl.metas.map(m => `<tr><td>${esc(m.meta)}</td><td>${esc(m.hoje)}</td><td><b>${esc(m.alvo)}</b></td></tr>`).join('')}</table>
+    ${pl.frentes.map(f => `<b class="mini-tit" style="display:block;margin-top:14px">${esc(f.nome)}</b><ul>${f.acoes.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`).join('')}
+    <b class="mini-tit" style="display:block;margin-top:14px">As três fases</b>${pl.fases.map(f => `<div class="vice-op" style="margin:6px 0"><b>${esc(f.periodo)} · ${esc(f.titulo)}</b><ul>${f.acoes.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`).join('')}
+    <div class="nota"><b>Medir em:</b> ${pl.medicoes.map(esc).join(' · ')} (a tabela acima se atualiza sozinha com a leitura semanal das redes).</div>
+    <div class="aviso" style="margin-top:8px"><b>Regras:</b> ${pl.regras.map(esc).join(' · ')}</div>
+  </div>` : ''}`;
+}
 function cartaoAnalise(x) {
   const cam = x.camara, r = x.redes;
   const d = (x.destaques || [])[0];
-  return `<div class="ficha" style="--c:${x.principal ? '#0E9F6E' : x.bloco === 'adversario' ? '#64748B' : '#E4572E'}">
+  return `<div class="ficha" style="--c:${x.principal ? '#0E9F6E' : x.bloco === 'adversario' ? '#64748B' : '#E4572E'}${x.comparativo ? ';grid-column:1/-1' : ''}">
     <div class="top">${foto(x.foto, x.nome, '', 'g')}<div><h3>${esc(x.nome)}</h3>
       <div class="papel">${esc(x.papel)}${x.partido ? ' · ' + esc(x.partido) : ''}</div>
       <div style="margin-top:4px">${x.tem_mandato ? `<span class="tag">${x.mandatos} mandato${x.mandatos > 1 ? 's' : ''}</span>` : '<span class="tag a">nunca teve mandato</span>'}
@@ -379,6 +405,7 @@ function cartaoAnalise(x) {
       ${x.prefeito_2028 && !x.prefeito_2028.pode ? '<span class="tag ruim">não pode ser prefeito em 2028</span>' : ''}
       ${x.apelo_popular ? '<span class="tag ok">apelo popular</span>' : ''}</div></div></div>
     ${d ? `<div class="destaque"><b>Ação de maior destaque</b>${lnk(d.texto, d.link)}<small>${esc(d.fonte)}</small></div>` : ''}
+    ${x.comparativo ? blocoComparativo(x.comparativo) : ''}
     ${cam ? `<div class="indice"><div><b>${cam.indicacoes}</b><span>indicações</span></div><div><b>${cam.projetos}</b><span>projetos</span></div><div><b>${cam.mocoes}</b><span>moções</span></div>
       ${cam.presenca ? `<div><b>${cam.presenca.pct}%</b><span>presença (${cam.presenca.faltas} faltas em ${cam.presenca.sessoes})</span></div>` : ''}</div>
       <div class="nota">Média da Câmara: ${cam.media.indicacoes} indicações e ${cam.media.projetos} projetos por vereador. Assuntos: ${(cam.assuntos || []).filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ') || '—'}</div>` : ''}
