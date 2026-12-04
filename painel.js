@@ -25,7 +25,7 @@ const dataBR = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 
 const ABAS = [
   ['cenario', 'Cenário'], ['analise', 'Análise completa'], ['indicados', 'Indicados 2028'], ['radar', 'Quem pode chegar'], ['camara', 'Câmara'], ['cruzar', 'Cruzar perfis'], ['fichas', 'Fichas'], ['votos', 'Votos oficiais'],
-  ['midia', 'Mídia'], ['temas', 'Temas'], ['vice', 'Vice'], ['pesquisas', 'Pesquisas'], ['redes', 'Redes'], ['ajustes', 'Ajustes'],
+  ['midia', 'Mídia'], ['temas', 'Temas'], ['pesquisas', 'Pesquisas'], ['redes', 'Redes'], ['ajustes', 'Ajustes'],
 ];
 
 async function iniciar() {
@@ -111,28 +111,28 @@ function grafSemanas() {
 
 /* ---------------- Radar ---------------- */
 function radar() {
-  let h = titulo('Quem pode chegar', 'Pré-candidatos possíveis pela movimentação: quem já tem voto na cidade (TSE 2024), quem aparece na mídia ligada à política e quem você já acompanha. Pontos de 0 a 100.');
-  h += `<div class="caixa"><h3>Como os pontos são calculados (0 a 100)</h3><table>
-    <tr><td><b>até 45</b></td><td><b>Votos de 2024</b> na cidade, comparados com o mais votado do mesmo cargo (o vereador mais votado ganha 45; quem teve metade dos votos dele, 22,5). Vice entra com metade dos votos da chapa.</td></tr>
-    <tr><td><b>até 25</b></td><td><b>Força nas redes</b>: raiz de (views por post × (curtidas + 2 × comentários)) + seguidores ÷ 50, comparada com o perfil mais forte da cidade. Comentário vale o dobro porque mostra conversa de verdade.</td></tr>
-    <tr><td><b>até 20</b></td><td><b>Menções na imprensa</b>: quantas notícias citam o nome, comparadas com o mais citado.</td></tr>
-    <tr><td><b>até 10</b></td><td><b>Menções ligadas à política</b>: notícias em que o nome aparece junto de palavras como prefeito, vereador, candidato ou eleição (2 pontos por notícia, até 5).</td></tr>
-    </table><p class="nota" style="margin-top:8px">Os pontos medem movimentação e base, não intenção de voto. Quem nunca disputou só pontua por redes e imprensa: anotar as redes toda semana deixa a comparação justa.</p></div>`;
-  const aptos = P.radar.filter(r => !r.prefeito_2028 || r.prefeito_2028.pode), fora = P.radar.filter(r => r.prefeito_2028 && !r.prefeito_2028.pode);
-  h += `<div class="caixa"><h3>Podem disputar prefeito em 2028</h3>${tabelaRadar(aptos)}</div>`;
-  if (fora.length) h += `<div class="caixa"><h3>Não podem ser prefeito em 2028, mas pesam como apoio</h3>${tabelaRadar(fora)}</div>`;
+  let h = titulo('Quem pode chegar', 'Nomes com movimentação: quem tem ou já teve mandato, quem já disputou e quem nunca foi à urna mas aparece na vida pública. Sem ranking: cada grupo se compara só dentro dele.');
+  h += `<div class="aviso"><b>Por que separado e sem nota única?</b> Quem tem mandato aparece mais na imprensa, na Câmara e nas redes por causa do cargo. Colocar todo mundo numa régua só favorece quem já está no poder. Por isso cada grupo é medido pelo que dá para medir nele.</div>`;
+  const ord = l => [...l].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const fora = P.radar.filter(r => r.prefeito_2028 && !r.prefeito_2028.pode);
+  const ok = P.radar.filter(r => !(r.prefeito_2028 && !r.prefeito_2028.pode));
+  const com = ok.filter(r => r.mandatos > 0), disputou = ok.filter(r => !r.mandatos && !r.nunca_candidato), nunca = ok.filter(r => !r.mandatos && r.nunca_candidato);
+  h += `<div class="caixa"><h3>Têm ou já tiveram mandato (${com.length})</h3><p class="nota">Prefeitos, vices e vereadores eleitos desde 2000 (TSE). Medidos por mandatos, votos e trabalho registrado.</p>${tabelaRadar(ord(com))}</div>`;
+  h += `<div class="caixa"><h3>Já disputaram, mas nunca foram eleitos (${disputou.length})</h3><p class="nota">Medidos pelos votos que já tiveram, redes e imprensa.</p>${tabelaRadar(ord(disputou))}</div>`;
+  h += `<div class="caixa"><h3>Nunca disputaram eleição (${nunca.length})</h3><p class="nota">Medidos por presença pública: redes, imprensa, mobilização e reconhecimento (moções, uso da tribuna).</p>${tabelaRadar(ord(nunca))}</div>`;
+  if (fora.length) h += `<div class="caixa"><h3>Não podem ser prefeito em 2028, mas pesam como apoio</h3>${tabelaRadar(ord(fora))}</div>`;
   return h + `<p class="nota">Nomes vêm de notícias públicas e dos resultados oficiais. Um nome aqui é só sinal de movimentação, nunca afirmação de candidatura.</p>`;
 }
 
 function tabelaRadar(lista) {
-  let h = `<table><tr><th></th><th>Nome</th><th>Sinal</th><th>Mandatos</th><th>Votos 2024</th><th>Redes</th><th>Menções</th><th>Pontos</th><th></th></tr>`;
+  let h = `<table><tr><th></th><th>Nome</th><th>Sinal</th><th>Mandatos</th><th>Votos 2024</th><th>Redes</th><th>Menções</th><th></th></tr>`;
   for (const r of lista) {
     h += `<tr><td>${foto(r.foto, r.nome, '#8A96A6', 'p')}</td><td><b>${esc(r.nome)}</b><br><span class="nota">${perfilTxt(r.perfil)}${esc(r.partido || '')} ${r.cargo_2024 ? '· ' + esc(r.cargo_2024) + ' 2024' + (r.posicao_2024 ? ' (' + r.posicao_2024 + 'º)' : '') : ''}</span></td>
       <td><span class="tag ${r.prefeito_2028 && !r.prefeito_2028.pode ? 'ruim' : r.eleito_2024 ? 'ok' : r.votos_2024 ? '' : 'q'}">${esc(r.sinal)}</span>${r.prefeito_2028 && r.prefeito_2028.motivo ? `<br><span class="nota">${esc(r.prefeito_2028.motivo)}</span>` : ''}</td>
       <td>${r.mandatos ? `<b>${r.mandatos}</b><br><span class="nota">${esc((r.mandatos_lista || []).join(', '))}</span>` : (r.nunca_candidato ? '<span class="tag q">nunca disputou</span>' : '0')}${r.primeiro_mandato ? ' <span class="tag a">1º mandato</span>' : ''}</td>
       <td>${r.votos_2024 ? fmt(r.votos_2024) + (r.vice_de ? `<br><span class="nota">vice de ${esc(r.vice_de)}</span>` : '') : '–'}</td>
       <td>${r.redes ? `${fmt(r.redes.seguidores)} seg.<br><span class="nota">${fmt(r.redes.views)} views/post</span>` : '–'}</td><td>${r.mencoes}</td>
-      <td><b>${r.pontos}</b></td><td>${r.monitorado ? '<span class="tag">acompanhado</span>' : DEMO ? '' : `<button class="btn btn-linha btn-peq" data-seguir="${esc(r.nome)}">Acompanhar</button>`}</td></tr>`;
+      <td>${r.monitorado ? '<span class="tag">acompanhado</span>' : DEMO ? '' : `<button class="btn btn-linha btn-peq" data-seguir="${esc(r.nome)}">Acompanhar</button>`}</td></tr>`;
   }
   return h + '</table>';
 }
@@ -192,7 +192,7 @@ function fichas() {
       <dt>Mídia (90 dias)</dt><dd>${f.mencoes_90d} menções ${f.mencoes_90d ? tomTag(f.tom_90d) : ''}</dd>
       <dt>Temas</dt><dd>${f.temas.length ? f.temas.map(([t, n]) => `${esc(t)} (${n})`).join(', ') : '–'}</dd>
       <dt>Redes</dt><dd>${r ? `${fmt(r.seguidores)} seguidores · ${fmt(r.views)} views · ${fmt(r.curtidas)} curtidas · ${fmt(r.comentarios)} coment. <span class="nota">(${esc(r.data)})</span>` : 'sem registro'}</dd></dl>
-      <b style="font-size:.85rem">Carreira eleitoral na cidade (2016 a 2026)</b><ul>${(f.carreira || []).length ? f.carreira.map(d => `<li>${d.ano} · ${esc(d.cargo)} · ${esc(d.partido || '')}${d.votos ? ' · <b>' + fmt(d.votos) + '</b> votos' : ''} · ${d.eleito ? '<span class="tag ok">' + esc(d.resultado) + '</span>' : esc(d.resultado)}</li>`).join('') : '<li>Nunca disputou eleição na cidade desde 2016</li>'}</ul>
+      <b style="font-size:.85rem">Carreira eleitoral na cidade (2000 a 2026)</b><ul>${(f.carreira || []).length ? f.carreira.map(d => `<li>${d.ano} · ${esc(d.cargo)} · ${esc(d.partido || '')}${d.votos ? ' · <b>' + fmt(d.votos) + '</b> votos' : ''} · ${d.eleito ? '<span class="tag ok">' + esc(d.resultado) + '</span>' : esc(d.resultado)}</li>`).join('') : '<li>Nunca disputou eleição na cidade desde 2000</li>'}</ul>
       <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:.88rem">Checklist de elegibilidade</summary><ul>
       ${f.elegibilidade.map(e => `<li${e.impede ? ' style="color:var(--verm)"' : ''}>${esc(e.item)}<br><span class="nota">${esc(e.base)} · <b>${esc(e.status)}</b></span></li>`).join('')}</ul>
       <p class="nota">Orientativo. Confirme com advogado eleitoral.</p></details></div>`;
@@ -379,8 +379,11 @@ function cartaoAnalise(x) {
       ${x.prefeito_2028 && !x.prefeito_2028.pode ? '<span class="tag ruim">não pode ser prefeito em 2028</span>' : ''}
       ${x.apelo_popular ? '<span class="tag ok">apelo popular</span>' : ''}</div></div></div>
     ${d ? `<div class="destaque"><b>Ação de maior destaque</b>${lnk(d.texto, d.link)}<small>${esc(d.fonte)}</small></div>` : ''}
-    ${cam ? `<div class="indice"><div><b>${cam.indice}</b><span>índice de atuação na Câmara</span></div>
-      <div class="nota">${cam.indicacoes} indicações · ${cam.projetos} projetos · ${cam.mocoes} moções<br>${(cam.assuntos || []).filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ')}</div></div>` : ''}
+    ${cam ? `<div class="indice"><div><b>${cam.indicacoes}</b><span>indicações</span></div><div><b>${cam.projetos}</b><span>projetos</span></div><div><b>${cam.mocoes}</b><span>moções</span></div>
+      ${cam.presenca ? `<div><b>${cam.presenca.pct}%</b><span>presença (${cam.presenca.faltas} faltas em ${cam.presenca.sessoes})</span></div>` : ''}</div>
+      <div class="nota">Média da Câmara: ${cam.media.indicacoes} indicações e ${cam.media.projetos} projetos por vereador. Assuntos: ${(cam.assuntos || []).filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ') || '—'}</div>` : ''}
+    ${x.executivo && x.executivo.length ? `<div class="nota" style="margin:6px 0"><b>Executivo:</b> ${x.executivo.map(esc).join(' · ')}</div>` : ''}
+    ${x.mandatos_lista && x.mandatos_lista.length ? `<div class="nota"><b>Mandatos (TSE, desde 2000):</b> ${x.mandatos_lista.map(esc).join(' · ')}</div>` : ''}
     ${r && !r.fechado ? `<div class="nota" style="margin:8px 0">Instagram: ${fmt(r.seguidores)} seguidores · ${fmt(Math.round(r.views || 0))} views por vídeo · ${r.engajamento ?? '—'}% de engajamento · ${r.posts_30d ?? 0} posts no mês</div>` : ''}
     <div class="g2" style="gap:12px;margin-top:10px">
       <div><b class="mini-tit ok">Pontos fortes</b><ul>${(x.fortes || []).map(f => `<li>${esc(f)}</li>`).join('') || '<li class="nota">Sem dado suficiente</li>'}</ul></div>
@@ -395,11 +398,13 @@ function analise() {
   if (!A) return titulo('Análise completa') + '<div class="vazio">Disponível no painel completo.</div>';
   if (!A.com_mandato) GRUPO = 'pad';
   const lista = GRUPO === 'com' ? A.com_mandato : GRUPO === 'sem' ? A.sem_mandato : null;
-  const botoes = !A.com_mandato ? '' : [['com', `Já tiveram ou têm mandato (${A.com_mandato.length})`], ['sem', `Nunca tiveram mandato (${A.sem_mandato.length})`], ['pad', 'Padrões da cidade']]
+  const botoes = !A.com_mandato ? '' : [['com', `Têm ou já tiveram mandato, desde 2000 (${A.com_mandato.length})`], ['sem', `Nunca tiveram mandato (${A.sem_mandato.length})`], ['pad', 'Padrões da cidade']]
     .map(([k, t]) => `<button class="btn btn-peq ${GRUPO === k ? 'btn-quente' : 'btn-linha'}" data-grupo="${k}">${t}</button>`).join(' ');
   let h = titulo('Análise completa', A.com_mandato ? 'Cada pessoa com a ação de maior destaque, a aferição do trabalho, os pontos fortes e os fracos. Tudo de fonte pública: TSE, Câmara Municipal, imprensa e perfis públicos.' : 'Padrões da cidade a partir de dados públicos. A análise de cada pessoa (destaques, pontos fortes e fracos) e os indicados ficam no painel dos assinantes.', `<div>${botoes}</div>`);
   if (lista) {
-    const ord = [...lista].sort((a, b) => (b.principal - a.principal) || ((b.camara?.indice ?? -1) - (a.camara?.indice ?? -1)) || (b.votos_2024 - a.votos_2024));
+    const ord = [...lista].sort((a, b) => (b.principal - a.principal) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const cm = A.indicados && A.indicados.como_medimos;
+    if (cm) h += `<div class="aviso"><b>Como este grupo é medido:</b> ${(GRUPO === 'com' ? cm.com_mandato : cm.sem_mandato).map(esc).join(' · ')}. Sem nota e sem ranking: em ordem alfabética.</div>`;
     h += `<div class="fichas">${ord.map(cartaoAnalise).join('')}</div>`;
   } else {
     h += A.padroes.map(p => `<div class="caixa"><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p>
@@ -414,22 +419,28 @@ function indicados() {
   const A = P.analise;
   if (!A || !A.indicados) return titulo('Indicados 2028') + '<div class="vazio">Disponível no painel completo.</div>';
   const I = A.indicados;
-  let h = titulo('Indicados para 2028', 'Prefeito, vice e vereador: quem os dados apontam. Cenários sugestivos para conversa interna.');
+  let h = titulo('Indicados para 2028', 'Prefeito, vice e vereador: quem os dados apontam, separado entre quem tem ou teve mandato e quem nunca teve. Sem nota e sem ranking.');
   h += `<div class="aviso"><b>Uso interno.</b> ${esc(I.regra)}</div>`;
-  h += `<div class="caixa"><h3>Nomes para prefeito</h3>${I.prefeito.map((x, i) => `<div class="cand">${foto(x.foto, x.nome)}<div><div class="nome">${i + 1}. ${esc(x.nome)} ${x.partido ? '<span class="nota">· ' + esc(x.partido) + '</span>' : ''} ${x.principal ? '<span class="tag ok">você</span>' : ''}</div>
-     <div class="faixa">${(x.por_que || []).map(esc).join(' · ')}</div>${x.cuidado && x.cuidado.length ? `<div class="faixa" style="color:var(--verm)">Cuidado: ${x.cuidado.map(esc).join(' · ')}</div>` : ''}</div><div class="num">${x.nota}<small>nota</small></div></div>`).join('')}</div>`;
-  h += `<h3 style="margin:26px 0 12px">Cenários de chapa: prefeito + vice sugerido</h3><div class="fichas">` + I.chapas.map(c => `<div class="ficha" style="--c:${c.prefeito.principal ? '#0E9F6E' : '#2563EB'}">
-     <div class="top">${foto(c.prefeito.foto, c.prefeito.nome, '', 'g')}<div><span class="nota">Prefeito</span><h3>${esc(c.prefeito.nome)}</h3><div class="papel">nota ${c.prefeito.nota}${c.prefeito.partido ? ' · ' + esc(c.prefeito.partido) : ''}</div></div></div>
-     ${c.vices.map((v, i) => `<div class="vice-op"><div class="top" style="margin:0">${foto(v.foto, v.nome, '', 'p')}<div><b>${i === 0 ? 'Vice nº 1' : 'Opção ' + (i + 1)}: ${esc(v.nome)}</b> <span class="nota">${esc(v.partido || '')} · força da chapa ${v.forca}</span></div></div>
+  const cartao = x => `<div class="cand" style="grid-template-columns:52px 1fr">${foto(x.foto, x.nome)}<div><div class="nome">${esc(x.nome)} ${x.partido ? '<span class="nota">· ' + esc(x.partido) + '</span>' : ''} ${x.principal ? '<span class="tag ok">você</span>' : ''}</div>
+     <div class="faixa">${esc(x.papel || '')}${x.mandatos_lista && x.mandatos_lista.length ? ' · ' + x.mandatos_lista.map(esc).join(', ') : ''}</div>
+     <div class="faixa" style="color:var(--verde)">${(x.por_que || []).map(esc).join(' · ')}</div>${x.cuidado && x.cuidado.length ? `<div class="faixa" style="color:var(--verm)">Cuidado: ${x.cuidado.map(esc).join(' · ')}</div>` : ''}</div></div>`;
+  h += `<div class="g2"><div class="caixa"><h3>Prefeito: nomes que têm ou já tiveram mandato</h3><p class="nota">Ex-prefeitos, vices e vereadores com voto ou candidatura. Ordem alfabética.</p>${I.prefeito_com_mandato.map(cartao).join('') || '<div class="vazio">Nenhum.</div>'}</div>
+    <div class="caixa"><h3>Prefeito: nomes que nunca tiveram mandato</h3><p class="nota">Medidos por mobilização, redes, imprensa e reconhecimento público.</p>${I.prefeito_sem_mandato.map(cartao).join('') || '<div class="vazio">Nenhum.</div>'}</div></div>`;
+  h += `<h3 style="margin:26px 0 12px">Cenários de chapa: prefeito + vice sugerido</h3><p class="nota" style="margin:-6px 0 12px">Para cada nome que pode encabeçar, até três vices que mais completam a chapa, com o motivo.</p><div class="fichas">` + I.chapas.map(c => `<div class="ficha" style="--c:${c.prefeito.principal ? '#0E9F6E' : '#2563EB'}">
+     <div class="top">${foto(c.prefeito.foto, c.prefeito.nome, '', 'g')}<div><span class="nota">Prefeito</span><h3>${esc(c.prefeito.nome)}</h3><div class="papel">${esc(c.prefeito.partido || '')}</div></div></div>
+     ${c.vices.map((v, i) => `<div class="vice-op"><div class="top" style="margin:0">${foto(v.foto, v.nome, '', 'p')}<div><b>${i === 0 ? 'Vice sugerido' : 'Outra opção'}: ${esc(v.nome)}</b> <span class="nota">${esc(v.partido || '')}${v.tem_mandato ? '' : ' · nunca teve mandato'}</span></div></div>
        <ul>${v.motivos.map(m => `<li class="${m.startsWith('atenção') ? 'alerta' : ''}">${esc(m)}</li>`).join('')}</ul></div>`).join('') || '<div class="nota">Sem nome compatível nos dados.</div>'}
    </div>`).join('') + '</div>';
-  const linhaV = x => `<tr><td>${foto(x.foto, x.nome, '', 'p')}</td><td><b>${esc(x.nome)}</b> <span class="nota">${esc(x.partido || '')}</span>${x.obs ? `<br><span class="nota">${esc(x.obs)}</span>` : ''}</td><td>${fmt(x.votos_2024)}</td>
-     <td>${x.indice_camara ?? '—'}</td><td>${x.seguidores ? fmt(x.seguidores) : '—'}</td><td>${x.faltaram != null ? fmt(x.faltaram) : ''}</td>
-     <td><span class="tag ${/forte|pronto/.test(x.situacao) ? 'ok' : /risco/.test(x.situacao) ? 'ruim' : 'a'}">${esc(x.situacao)}</span></td></tr>`;
-  h += `<div class="caixa" style="margin-top:20px"><h3>Vereadores: reeleição</h3><p class="nota">Nota = votos de 2024 + atuação na Câmara + redes + imprensa.</p>
-    <table><tr><th></th><th>Vereador</th><th>Votos 2024</th><th>Atuação</th><th>Seguidores</th><th></th><th>Situação</th></tr>${I.vereadores_reeleicao.map(linhaV).join('')}</table></div>`;
-  h += `<div class="caixa"><h3>Possíveis pré-candidatos novos a vereador</h3><p class="nota">Suplentes de 2024 com base de votos e nomes acompanhados que nunca foram à urna. "Faltaram" = votos que faltaram para alcançar o último eleito.</p>
-    <table><tr><th></th><th>Nome</th><th>Votos 2024</th><th></th><th>Seguidores</th><th>Faltaram</th><th>Situação</th></tr>${I.vereadores_novos.map(linhaV).join('')}</table></div>`;
+  const n = v => v == null ? '—' : fmt(v);
+  h += `<div class="caixa" style="margin-top:20px"><h3>Vereadores: possíveis candidatos à reeleição</h3><p class="nota">Dados de cada um, sem nota. "Situação" compara os votos de 2024 com o último eleito (${fmt(I.corte_2024)} votos).</p>
+    <table><tr><th></th><th>Vereador</th><th>Votos 2024</th><th>Indicações</th><th>Projetos</th><th>Presença</th><th>Seguidores</th><th>Situação</th></tr>${I.vereadores_reeleicao.map(x => `<tr><td>${foto(x.foto, x.nome, '', 'p')}</td><td><b>${esc(x.nome)}</b> <span class="nota">${esc(x.partido)}</span>${x.obs ? `<br><span class="nota">${esc(x.obs)}</span>` : ''}</td>
+      <td>${fmt(x.votos_2024)}</td><td>${n(x.indicacoes)}</td><td>${n(x.projetos)}</td><td>${x.presenca != null ? x.presenca + '%' : '—'}</td><td>${n(x.seguidores)}</td><td><span class="tag">${esc(x.situacao)}</span></td></tr>`).join('')}</table></div>`;
+  h += `<div class="caixa"><h3>Possíveis pré-candidatos novos a vereador</h3><p class="nota">Suplentes de 2024 por votos recebidos (dado do TSE) e nomes acompanhados que nunca foram à urna. "Faltaram" = votos que faltaram para alcançar o último eleito.</p>
+    <table><tr><th></th><th>Nome</th><th>Mandatos antes</th><th>Votos 2024</th><th>Faltaram</th><th>Seguidores</th><th>Situação</th></tr>${I.vereadores_novos.map(x => `<tr><td>${foto(x.foto, x.nome, '', 'p')}</td><td><b>${esc(x.nome)}</b> <span class="nota">${esc(x.partido || '')}</span></td>
+      <td>${x.mandatos ? x.mandatos : '—'}</td><td>${fmt(x.votos_2024)}</td><td>${x.faltaram != null ? fmt(x.faltaram) : '—'}</td><td>${n(x.seguidores)}</td><td><span class="tag ${/perto/.test(x.situacao) ? 'ok' : /nunca/.test(x.situacao) ? 'q' : 'a'}">${esc(x.situacao)}</span></td></tr>`).join('')}</table></div>`;
+  h += `<div class="caixa"><h3>Como medimos e o que ainda falta medir</h3><div class="g2"><div><b>Quem tem ou teve mandato</b><ul>${I.como_medimos.com_mandato.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div><b>Quem nunca teve mandato</b><ul>${I.como_medimos.sem_mandato.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>
+    <p style="margin-top:12px"><b>Próximas fontes</b></p><ul>${I.como_medimos.falta.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
   return h;
 }
 
@@ -438,10 +449,11 @@ function camara() {
   const C = P.analise && P.analise.camara;
   if (!C) return titulo('Câmara Municipal') + '<div class="vazio">Sem leitura da Câmara para esta cidade ainda.</div>';
   let h = titulo('Câmara Municipal: o trabalho de cada um', `Lido do site oficial da Câmara (${esc(C.lido_em)}): ${C.documentos} documentos, ${C.atos} indicações, moções e resoluções e as pautas das sessões. Só entra o que a Câmara publicou.`);
-  h += `<div class="caixa"><table><tr><th></th><th>Vereador</th><th>Indicações</th><th>Projetos</th><th>Moções</th><th>Assuntos principais</th></tr>
-    ${C.vereadores.map(v => `<tr><td>${foto(v.foto, v.nome, '', 'p')}</td><td><b>${esc(v.nome)}</b> <span class="nota">${esc(v.partido)}</span></td><td>${v.indicacoes}</td><td>${v.projetos}</td><td>${v.mocoes}</td>
+  h += `<div class="caixa"><table><tr><th></th><th>Vereador</th><th>Indicações</th><th>Projetos</th><th>Moções</th><th>Presença</th><th>Assuntos principais</th></tr>
+    ${C.vereadores.map(v => `<tr><td>${foto(v.foto, v.nome, '', 'p')}</td><td><b>${esc(v.nome)}</b> <span class="nota">${esc(v.partido)}</span></td><td>${v.indicacoes}</td><td>${v.projetos}</td><td>${v.mocoes}</td><td>${v.presenca && v.presenca.sessoes ? Math.round(100 * (v.presenca.sessoes - v.presenca.faltas) / v.presenca.sessoes) + '% <span class="nota">(' + v.presenca.faltas + ' faltas)</span>' : '—'}</td>
       <td class="nota">${v.assuntos.filter(a => a[0] !== 'Outros').slice(0, 3).map(a => esc(a[0]) + ' (' + a[1] + ')').join(' · ')}</td></tr>`).join('')}</table>
     <p class="nota" style="margin-top:8px">${C.sem_autor} documentos escaneados ficaram sem autor reconhecido. Fonte: <a href="${esc(C.fonte)}" target="_blank" rel="noopener">${esc(C.fonte)}</a></p></div>`;
+  if (C.tribuna && C.tribuna.length) h += `<div class="caixa"><h3>Cidadãos que usaram a tribuna</h3><p class="nota">Pelas atas de ${C.sessoes_nas_atas} sessões. Mostra quem leva causas da cidade à Câmara sem ter mandato.</p><ul>${C.tribuna.map(t => `<li><b>${esc(t.nome)}</b> · ${dataBR(t.data + 'T12:00')}</li>`).join('')}</ul></div>`;
   h += `<div class="g2"><div class="caixa"><h3>Projetos dos vereadores</h3><ul>${C.legislativo.map(p => `<li><b>${esc(p.numero)}</b> ${esc(p.ementa)} <span class="nota">· ${p.autores.length ? p.autores.map(a => esc(a)).join(', ') : 'Mesa/Câmara'}</span></li>`).join('')}</ul></div>
     <div class="caixa"><h3>Projetos da prefeitura (últimos)</h3><ul>${C.executivo.slice().reverse().slice(0, 40).map(p => `<li><b>${esc(p.numero)}</b> ${esc(p.ementa)}${p.valor ? ' <span class="nota">· ' + esc(p.valor) + '</span>' : ''}</li>`).join('')}</ul></div></div>`;
   return h;

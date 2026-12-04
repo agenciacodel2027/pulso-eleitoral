@@ -80,7 +80,7 @@ form.linha label{margin:0 0 4px}
 .destaque{background:#F1FAF5;border-left:4px solid var(--verde);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.88rem}
 .destaque b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--verde);margin-bottom:3px}
 .destaque small{display:block;color:var(--cinza);margin-top:4px}
-.indice{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:#F6F7F9;border-radius:10px;padding:10px 12px;margin:8px 0}
+.indice{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:12px;align-items:center;background:#F6F7F9;border-radius:10px;padding:10px 12px;margin:8px 0}
 .indice b{font:800 1.8rem var(--f-tit);display:block;line-height:1}
 .indice span{font-size:.72rem;color:var(--cinza)}
 .mini-tit{display:block;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
